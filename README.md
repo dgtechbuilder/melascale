@@ -6,6 +6,7 @@ In-game brand analytics by Kunta Content, as two platforms that share one data l
 |---|---|---|---|
 | **Admin portal** | Kunta Content team | `/admin/` | Manage games (LIMA, MAZU, SANGO, HIRU, KUSHABA, IMAGINARIUM and new ones), their placements and analytics connections (API keys, SDK snippets, test events, live event stream), clients and campaigns |
 | **Client portal** | Brands and partners | `/client/` | The original Claude Design dashboard, showing the signed-in brand's own campaigns: reach, session length, engagement, daily trend, funnel, placements, platforms, regions and live activity. Partners (AU, YMCA, Hello Tractor and others) also get **Games you back**: sessions, players, play time, platforms and regions for every game linked to them |
+| **Shared campaign page** | Anyone with a link | `/share/#<token>` | One campaign's results page, read-only and without signing in. Opened from a share link a brand user or Kunta Content staff made |
 
 Live site: https://dgtechbuilder.github.io/melascale/ (deployed by `.github/workflows/deploy-pages.yml` on every push to `main`).
 
@@ -43,6 +44,21 @@ no policies, so that function is the only way the page reads them; if it isn't t
 falls back to the game's own save lookup, `temolima_restore`. The code is kept on the device
 until the player signs out. Screenshot: [docs/screenshots/player-progress-light.png](docs/screenshots/player-progress-light.png).
 
+## Read-only campaign links
+
+A brand user (client portal → **Share link** in the header) or Kunta Content staff (admin → a
+campaign → **Read-only links**) can make a link to one campaign's results page. Anyone with the link
+sees that campaign's dashboard without signing in; there is no account menu, campaign switcher or
+settings, and nothing can be changed. Each link can be labelled, can expire (never, 7 days, 30 days, or
+when the campaign ends) and can be revoked at any time; the list shows views and when it was last opened.
+A link also stops working if its campaign goes back to draft.
+
+The link is `<site>/share/#<token>`. The token is 144 random bits and sits after `#`, so it never reaches
+a server log or a Referer header. Only its SHA-256 hash is stored, so the full link is shown once, when
+it is made. In Supabase mode the page reads through token-only functions in
+[`0002_campaign_share_links.sql`](supabase/migrations/0002_campaign_share_links.sql); in demo mode a link
+opens only in the browser that made it, because demo data lives in that browser.
+
 To run the full backend on the MelaPress project: see [docs/BACKEND.md](docs/BACKEND.md). Game teams integrate with
 [docs/INTEGRATION.md](docs/INTEGRATION.md).
 
@@ -63,7 +79,8 @@ Then open http://localhost:5173/admin/ or http://localhost:5173/client/.
 | Path | Contents |
 |---|---|
 | `index.html` | Landing page linking the two portals, with the game catalogue and TemoLima player progress |
-| `src/shared/` | Design tokens and styles, charts, data layer (`api/demo.js`, `api/supabase.js`), event validation, rollups and campaign metrics |
+| `share/` | Page that read-only campaign links open (`src/share/`) |
+| `src/shared/` | Design tokens and styles, charts, data layer (`api/demo.js`, `api/supabase.js`), event validation, rollups, campaign metrics and share links (`share.js`, `ShareLinks.jsx`) |
 | `src/admin/` | Admin portal: overview, games (analytics, placements, connect), campaigns, clients, event stream, settings |
 | `src/client/` | Client portal: sign-in and campaign switcher (`session.jsx`) around the original dashboard |
 | `supabase/` | Database migration with row-level security, seed data, `ingest` edge function; `melapress/` records SQL applied to the MelaPress project |

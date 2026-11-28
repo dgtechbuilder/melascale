@@ -73,7 +73,7 @@ export function buildSeed(today) {
       placement_ids: ["p_sango_event"] },
   ];
 
-  return { games, placements, clients, client_users, campaigns, partner_games, partners_linked: [], api_keys: [], events: [], live_rollups: {}, staff: [
+  return { games, placements, clients, client_users, campaigns, partner_games, partners_linked: [], api_keys: [], share_links: [], events: [], live_rollups: {}, staff: [
     { id: "s_1", email: "admin@kuntacontent.example", name: "Kunta admin", role: "admin" },
   ] };
 }

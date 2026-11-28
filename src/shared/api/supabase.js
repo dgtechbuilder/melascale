@@ -167,6 +167,38 @@ export function createSupabaseApi(url, anonKey) {
     async ingestHealth() {
       return ok(await sb.rpc("ingest_health")) || [];
     },
+
+    /* Read-only share links (supabase/migrations/0002_campaign_share_links.sql). */
+    async listShareLinks(campaignId) {
+      return ok(await sb.from("campaign_share_links")
+        .select("id,campaign_id,label,prefix,created_by,created_at,expires_at,revoked_at,last_viewed_at,view_count")
+        .eq("campaign_id", campaignId).order("created_at", { ascending: false }));
+    },
+    async createShareLink(campaignId, { label, expiresAt } = {}) {
+      const data = ok(await sb.rpc("create_share_link", { p_campaign: campaignId, p_label: label || null, p_expires_at: expiresAt || null }));
+      const rec = Array.isArray(data) ? data[0] : data;
+      notify();
+      return { token: rec.token, record: { id: rec.id, campaign_id: campaignId, label: (label || "").trim() || "Shared link", prefix: rec.prefix,
+        created_at: rec.created_at, expires_at: expiresAt || null, revoked_at: null, last_viewed_at: null, view_count: 0 } };
+    },
+    async revokeShareLink(id) { ok(await sb.rpc("revoke_share_link", { p_id: id })); notify(); },
+
+    /* Token-only reads for the share page; they work signed out (anon). */
+    async getSharedCampaign(token) {
+      const data = ok(await sb.rpc("shared_campaign", { p_token: token }));
+      if (!data) return null;
+      const { mela_games, ...game } = data.game;
+      return { ...data, game: toMelaGame(game, mela_games) };
+    },
+    async getSharedRollups(token, from, to) {
+      return ok(await sb.rpc("shared_rollups", { p_token: token, p_from: from, p_to: to })) || [];
+    },
+    async getSharedReach(token, from, to) {
+      return Number(ok(await sb.rpc("shared_reach", { p_token: token, p_from: from, p_to: to }))) || 0;
+    },
+    async getSharedEvents(token, limit = 60) {
+      return ok(await sb.rpc("shared_events", { p_token: token, p_limit: limit })) || [];
+    },
   };
   return api;
 }

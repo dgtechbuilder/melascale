@@ -9,6 +9,7 @@ import { Sparkline } from "../shared/charts.jsx";
 export function Sidebar({ active, setActive, darkMode, setDarkMode, navOpen }) {
   const [analyzeOpen, setAnalyzeOpen] = useS(true);
   const [connectOpen, setConnectOpen] = useS(true);
+  const shared = !!(useClient() || {}).shared;
   return (
     <aside className={`app-sidebar${navOpen ? " is-open" : ""}`} style={{
       background: "var(--surface)",
@@ -23,10 +24,12 @@ export function Sidebar({ active, setActive, darkMode, setDarkMode, navOpen }) {
         <SectionLabel collapsible collapsed={!analyzeOpen} onToggle={() => setAnalyzeOpen(v => !v)}>Analyze</SectionLabel>
         {analyzeOpen && NAV.map(n => <NavItem key={n.id} item={n} active={active === n.id} onClick={() => setActive(n.id)} />)}
       </nav>
-      <nav style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 1 }}>
-        <SectionLabel collapsible collapsed={!connectOpen} onToggle={() => setConnectOpen(v => !v)}>Connect</SectionLabel>
-        {connectOpen && NAV_FOOTER.map(n => <NavItem key={n.id} item={n} active={active === n.id} onClick={() => setActive(n.id)} />)}
-      </nav>
+      {!shared && (
+        <nav style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 1 }}>
+          <SectionLabel collapsible collapsed={!connectOpen} onToggle={() => setConnectOpen(v => !v)}>Connect</SectionLabel>
+          {connectOpen && NAV_FOOTER.map(n => <NavItem key={n.id} item={n} active={active === n.id} onClick={() => setActive(n.id)} />)}
+        </nav>
+      )}
       <div style={{ marginTop: 14 }}>
         <DarkModeToggle darkMode={darkMode} setDarkMode={setDarkMode} />
       </div>
@@ -69,23 +72,24 @@ export function Workspace() {
   }, [open]);
   if (!ctx) return null;
   const { campaigns, games, current, select, today } = ctx;
+  const locked = !!ctx.shared; // a share link opens one campaign only
   const gameOf = (c) => games.find(g => g.id === c.game_id) || { abbr: "?", hue: 80, name: "Game" };
   const sel = gameOf(current);
   return (
     <div ref={ref} style={{ position: "relative", marginTop: 16 }}>
-      <button className="sidebar-workspace" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Switch campaign" style={{
+      <button className="sidebar-workspace" disabled={locked} onClick={() => !locked && setOpen(!open)} aria-expanded={locked ? undefined : open} aria-label={locked ? "Shared campaign" : "Switch campaign"} style={{
         display: "flex", alignItems: "center", gap: 10, width: "100%",
         padding: "8px 10px", background: "var(--surface-2)", border: "1px solid var(--line)",
-        borderRadius: 10, cursor: "pointer", textAlign: "left",
+        borderRadius: 10, cursor: locked ? "default" : "pointer", textAlign: "left", color: "inherit",
       }}>
         <div style={{ width: 22, height: 22, borderRadius: 6, background: `oklch(0.55 0.14 ${sel.hue})`, display: "grid", placeItems: "center", fontSize: 9, fontWeight: 700, color: "white", flexShrink: 0, letterSpacing: "-0.02em" }}>{sel.abbr}</div>
         <div className="sidebar-workspace-text" style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sel.name}</div>
           <div style={{ fontSize: 10.5, color: "var(--ink-3)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{current.name} · {labelOf(CAMPAIGN_STATUSES, campaignStatus(current, today))}</div>
         </div>
-        <span className="sidebar-workspace-text" style={{ color: "var(--ink-3)", transform: open ? "rotate(180deg)" : "none", transition: "transform .15s" }}>⌄</span>
+        {!locked && <span className="sidebar-workspace-text" style={{ color: "var(--ink-3)", transform: open ? "rotate(180deg)" : "none", transition: "transform .15s" }}>⌄</span>}
       </button>
-      {open && (
+      {open && !locked && (
         <div style={{
           position: "absolute", top: "calc(100% + 6px)", left: 0, right: 0, minWidth: 220, zIndex: 50,
           background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 10,
@@ -204,7 +208,7 @@ export function FeedStatus() {
         <span style={{ fontWeight: 600 }}>{live ? "Game feed live" : "Waiting for game data"}</span>
       </div>
       <div style={{ fontSize: 11, color: "var(--ink-3)", marginTop: 6, lineHeight: 1.4 }}>
-        {h ? <>Last event {timeAgo(h.last_event_at)} · {fmtNum(h.events_today)} events today</> : "Connecting…"}
+        {h ? <>{h.last_event_at ? `Last event ${timeAgo(h.last_event_at)} · ` : ""}{fmtNum(h.events_today)} events today</> : "Connecting…"}
       </div>
       <div style={{ display: "flex", gap: 4, marginTop: 8 }} aria-hidden="true">
         {Array.from({ length: 24 }).map((_, i) => (
@@ -234,10 +238,20 @@ export function Header({ rangeIdx, setRangeIdx, compare, setCompare, onMenu }) {
         <div style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 2 }}>{CAMPAIGN.name} · {fmtDate(CAMPAIGN.startedAt)} – {fmtDate(CAMPAIGN.endsAt)} · reporting {fmtDate(CAMPAIGN.windowFrom)} – {fmtDate(CAMPAIGN.windowTo)}</div>
       </div>
       <div className="header-spacer" />
+      <HeaderShare />
       <SearchInput />
 
     </header>
   );
+}
+
+/* Share button for signed-in viewers; a read-only badge on a shared link. */
+export function HeaderShare() {
+  const ctx = useClient();
+  if (!ctx) return null;
+  if (ctx.shared) return <span className="readonly-badge" title="Opened from a share link. Nothing here can be changed.">◉ Read-only view</span>;
+  if (!ctx.openShare) return null;
+  return <button type="button" className="header-share" onClick={ctx.openShare}>Share link</button>;
 }
 
 export function ProfileDropdown({ onClose }) {

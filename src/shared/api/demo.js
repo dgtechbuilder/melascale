@@ -6,6 +6,7 @@ import { validateBatch } from "../ingest.js";
 import { applyEventToRollups, rollupMapToRows, syntheticRows } from "../rollups.js";
 import { gameKey } from "../catalog.js";
 import { catalogNamesPartner, diffLinks } from "../partners.js";
+import { newShareToken, shareStatus } from "../share.js";
 
 const STORAGE_KEY = "mela-scale.demo.v1";
 const SESSION_KEY = "mela-scale.demo.session"; // + ".staff" / ".client": each portal keeps its own demo login
@@ -23,6 +24,7 @@ function load() {
   } catch (e) { state = null; }
   if (!state || !state.games) state = buildSeed(isoDay());
   if (!state.partner_games) upgradeForPartners(state);
+  if (!state.share_links) state.share_links = [];
   return state;
 }
 
@@ -311,6 +313,75 @@ export const demoApi = {
     });
   },
 
+  /* ── read-only share links ──
+     Same rules as the database (supabase/migrations/0002): staff share any campaign, a client
+     user shares their own client's active campaigns, only a hash of the token is kept.
+     Demo data lives in this browser, so a demo link opens only here. */
+  async listShareLinks(campaignId) {
+    canShare(campaignId);
+    return clone(load().share_links.filter(l => l.campaign_id === campaignId)).map(({ token_hash, ...l }) => l)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  },
+  async createShareLink(campaignId, { label, expiresAt } = {}) {
+    const c = canShare(campaignId);
+    if (c.status !== "active") throw new Error("Draft campaigns can't be shared");
+    if (expiresAt && new Date(expiresAt) <= new Date()) throw new Error("The expiry date is in the past");
+    const token = newShareToken();
+    const who = currentSession();
+    const rec = { id: uid("sl"), campaign_id: campaignId, label: (label || "").trim() || "Shared link", prefix: token.slice(0, 6),
+      token_hash: await sha256(token), created_by: who ? who.email : null, created_at: now(), expires_at: expiresAt || null,
+      revoked_at: null, last_viewed_at: null, view_count: 0 };
+    load().share_links.push(rec);
+    save();
+    const { token_hash, ...pub } = rec;
+    return { token, record: pub };
+  },
+  async revokeShareLink(id) {
+    const s = load();
+    const l = s.share_links.find(x => x.id === id);
+    if (!l) throw new Error("Not allowed to revoke this link");
+    canShare(l.campaign_id);
+    if (!l.revoked_at) l.revoked_at = now();
+    save();
+  },
+
+  /* Token-only reads for the share page: no session needed. */
+  async getSharedCampaign(token) {
+    const s = load();
+    const hit = await sharedCampaign(token);
+    if (!hit) return null;
+    const { link, campaign } = hit;
+    link.view_count += 1;
+    link.last_viewed_at = now();
+    save();
+    const client = s.clients.find(c => c.id === campaign.client_id) || { id: campaign.client_id, name: "Client" };
+    const placements = s.placements.filter(p => campaign.placement_ids.includes(p.id));
+    return clone({
+      link: { label: link.label, expires_at: link.expires_at },
+      campaign: { id: campaign.id, client_id: campaign.client_id, game_id: campaign.game_id, name: campaign.name, start_date: campaign.start_date,
+        end_date: campaign.end_date, budget: campaign.budget, conversion_value: campaign.conversion_value, status: campaign.status, placement_ids: campaign.placement_ids },
+      client: { id: client.id, name: client.name, hue: client.hue },
+      game: s.games.find(g => g.id === campaign.game_id),
+      placements,
+    });
+  },
+  async getSharedRollups(token, from, to) {
+    const { campaign } = await sharedOrThrow(token);
+    const ids = new Set(campaign.placement_ids);
+    const rows = await demoApi.getRollups({ gameId: campaign.game_id, from, to });
+    return rows.filter(r => !r.placement_id || ids.has(r.placement_id));
+  },
+  async getSharedReach(token, from, to) {
+    const { campaign } = await sharedOrThrow(token);
+    return demoApi.getReach({ gameId: campaign.game_id, placementIds: campaign.placement_ids, from, to });
+  },
+  async getSharedEvents(token, limit = 60) {
+    const { campaign } = await sharedOrThrow(token);
+    const ids = new Set(campaign.placement_ids);
+    return clone(load().events.filter(e => e.game_id === campaign.game_id && ids.has(e.placement_id)).slice(-limit).reverse())
+      .map(({ type, placement_id, platform, region, ts }) => ({ type, placement_id, platform, region, ts }));
+  },
+
   /* ── live catalogue ──
      Games from the MelaPress catalogue join the demo workspace. A demo game with the
      same first word (HIRU, IMAGINARIUM) takes the catalogue's name and description and
@@ -365,6 +436,43 @@ export const demoApi = {
     ingestForGame(game.id, batch, null, "simulator");
   },
 };
+
+/* Demo sign-in: the admin portal's staff session wins, else the client portal's. */
+function currentSession() {
+  for (const portal of ["staff", "client"]) {
+    try {
+      const v = JSON.parse(localStorage.getItem(SESSION_KEY + "." + portal) || "null");
+      if (v) return v;
+    } catch (e) { /* no storage */ }
+  }
+  return demoSession;
+}
+/* Tests (and only tests) set this when there is no localStorage. */
+let demoSession = null;
+export function setDemoSessionForTests(s) { demoSession = s; }
+
+function canShare(campaignId) {
+  const c = load().campaigns.find(x => x.id === campaignId);
+  const who = currentSession();
+  const ok = c && who && (who.kind === "staff" || (who.kind === "client" && who.client_id === c.client_id && c.status === "active"));
+  if (!ok) throw new Error("Not allowed to share this campaign");
+  return c;
+}
+
+async function sharedCampaign(token) {
+  const s = load();
+  const hash = await sha256(String(token || ""));
+  const link = s.share_links.find(l => l.token_hash === hash);
+  if (!link || shareStatus(link) !== "active") return null;
+  const campaign = s.campaigns.find(c => c.id === link.campaign_id);
+  if (!campaign || campaign.status !== "active") return null;
+  return { link, campaign };
+}
+async function sharedOrThrow(token) {
+  const hit = await sharedCampaign(token);
+  if (!hit) throw new Error("This link isn't active");
+  return hit;
+}
 
 function ingestForGame(gameId, events, key, source = "sdk") {
   const s = load();

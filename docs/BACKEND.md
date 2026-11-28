@@ -41,6 +41,13 @@ sign-in, connect a Supabase project.
 - **Games** don't sign in. Each build sends events with an API key created in the admin portal.
   Keys are stored as SHA-256 hashes and shown once.
 
+- **Anyone with a share link** sees one campaign's results page, read-only, through the `shared_*`
+  functions in `0002_campaign_share_links.sql`. The token is the credential; the database keeps only its
+  SHA-256 hash. Staff can share any campaign, client users only their own client's active campaigns
+  (`can_share_campaign()`, the one place to extend when partner accounts arrive). A link stops working
+  when it is revoked or expires, or its campaign goes back to draft. The shared page gets the same
+  rollups the client sees and recent events on the campaign's placements without player or session ids.
+
 These rules were checked against Postgres 16: a client user gets only their own rows, gets an error
 when asking for a rival's placement reach, and can't create keys or campaigns; anonymous requests see nothing.
 The partner links were checked the same way: a partner gets session rows but no rival placement rows for a
@@ -48,11 +55,13 @@ game it backs, an error for a game it doesn't back, and can't add or remove its 
 
 ## Setup
 
-**Status (2026-11-28): the migration, seed and `0003_partner_games.sql` are applied to MelaPress.** Steps 1–2 are done;
-start at step 3.
+**Status (2026-11-28): `0001_mela_scale.sql`, the seed and `0003_partner_games.sql` (partner logins) are applied to MelaPress.
+`0002_campaign_share_links.sql` (read-only share links) is not applied yet**: run it in the SQL editor
+or with `supabase db push`. Until it is, the share buttons show an error in Supabase mode; demo mode
+needs nothing.
 
 1. Use the MelaPress project (ref `nxjwjklugmwnrlngzrub`).
-2. Run the migration, then (optionally) the seed:
+2. Run the migrations in order, then (optionally) the seed:
    ```bash
    supabase link --project-ref <ref>
    ```
