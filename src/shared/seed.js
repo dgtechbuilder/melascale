@@ -42,6 +42,7 @@ export function buildSeed(today) {
     { id: "c_northwind", name: "Northwind Goods", industry: "Agri supplies", contact_email: "brand@northwind.example", hue: 285, created_at: addDays(today, -200) + "T09:00:00Z" },
     { id: "c_coastal", name: "Coastal Brewing Co.", industry: "Beverages", contact_email: "marketing@coastalbrewing.example", hue: 200, created_at: addDays(today, -70) + "T09:00:00Z" },
     { id: "c_apex", name: "Apex Sportswear", industry: "Apparel", contact_email: "growth@apex.example", hue: 30, created_at: addDays(today, -45) + "T09:00:00Z" },
+    { id: "c_au", name: "Africa Union", industry: "Impact partner", contact_email: "youth@africaunion.example", hue: 160, created_at: addDays(today, -30) + "T09:00:00Z" },
   ];
 
   const client_users = [
@@ -49,6 +50,14 @@ export function buildSeed(today) {
     { id: "cu_2", client_id: "c_northwind", email: "brand@northwind.example", role: "viewer", created_at: addDays(today, -190) + "T09:00:00Z" },
     { id: "cu_3", client_id: "c_coastal", email: "marketing@coastalbrewing.example", role: "viewer", created_at: addDays(today, -60) + "T09:00:00Z" },
     { id: "cu_4", client_id: "c_apex", email: "growth@apex.example", role: "viewer", created_at: addDays(today, -40) + "T09:00:00Z" },
+    { id: "cu_5", client_id: "c_au", email: "youth@africaunion.example", role: "viewer", created_at: addDays(today, -28) + "T09:00:00Z" },
+  ];
+
+  /* Games each partner backs. Catalogue games that name a partner are linked when the
+     catalogue loads (see demo.js); these are the demo-only games. */
+  const partner_games = [
+    { client_id: "c_hellotractor", game_id: "g_lima", created_at: addDays(today, -88) + "T09:00:00Z" },
+    { client_id: "c_au", game_id: "g_sango", created_at: addDays(today, -28) + "T09:00:00Z" },
   ];
 
   const campaigns = [
@@ -64,7 +73,7 @@ export function buildSeed(today) {
       placement_ids: ["p_sango_event"] },
   ];
 
-  return { games, placements, clients, client_users, campaigns, api_keys: [], events: [], live_rollups: {}, staff: [
+  return { games, placements, clients, client_users, campaigns, partner_games, partners_linked: [], api_keys: [], events: [], live_rollups: {}, staff: [
     { id: "s_1", email: "admin@kuntacontent.example", name: "Kunta admin", role: "admin" },
   ] };
 }

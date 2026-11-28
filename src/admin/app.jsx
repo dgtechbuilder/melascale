@@ -26,7 +26,7 @@ const NAV = [
   { id: "overview", label: "Overview", icon: "◐" },
   { id: "games", label: "Games", icon: "▣" },
   { id: "campaigns", label: "Campaigns", icon: "◆" },
-  { id: "clients", label: "Clients", icon: "◇" },
+  { id: "clients", label: "Clients & partners", icon: "◇" },
   { id: "events", label: "Event stream", icon: "↯" },
   { id: "settings", label: "Settings", icon: "⚙" },
 ];

@@ -5,6 +5,7 @@ import { addDays, isoDay, hashString } from "../format.js";
 import { validateBatch } from "../ingest.js";
 import { applyEventToRollups, rollupMapToRows, syntheticRows } from "../rollups.js";
 import { gameKey } from "../catalog.js";
+import { catalogNamesPartner, diffLinks } from "../partners.js";
 
 const STORAGE_KEY = "mela-scale.demo.v1";
 const SESSION_KEY = "mela-scale.demo.session"; // + ".staff" / ".client": each portal keeps its own demo login
@@ -21,7 +22,34 @@ function load() {
     if (raw) state = JSON.parse(raw);
   } catch (e) { state = null; }
   if (!state || !state.games) state = buildSeed(isoDay());
+  if (!state.partner_games) upgradeForPartners(state);
   return state;
+}
+
+/* Workspaces saved before partner logins: add the seed's partner accounts and links. */
+function upgradeForPartners(s) {
+  const seed = buildSeed(isoDay());
+  for (const c of seed.clients) if (!s.clients.some(x => x.id === c.id)) s.clients.push(c);
+  for (const u of seed.client_users) if (!s.client_users.some(x => x.id === u.id)) s.client_users.push(u);
+  s.partner_games = seed.partner_games.filter(l => s.clients.some(c => c.id === l.client_id) && s.games.some(g => g.id === l.game_id));
+  s.partners_linked = [];
+}
+
+/* Link partner accounts to catalogue games that name them, once per game. */
+function autoLinkPartners(s) {
+  let changed = false;
+  s.partners_linked = s.partners_linked || [];
+  for (const g of s.games) {
+    if (!g.partners || !g.partners.length || s.partners_linked.includes(g.id)) continue;
+    for (const c of s.clients) {
+      if (catalogNamesPartner(g, c.name) && !s.partner_games.some(l => l.client_id === c.id && l.game_id === g.id)) {
+        s.partner_games.push({ client_id: c.id, game_id: g.id, created_at: now() });
+      }
+    }
+    s.partners_linked.push(g.id);
+    changed = true;
+  }
+  return changed;
 }
 function emit() { listeners.forEach(fn => { try { fn(); } catch (e) {} }); }
 function save() {
@@ -157,6 +185,22 @@ export const demoApi = {
     s.client_users = s.client_users.filter(u => u.id !== id);
     save();
   },
+  async sendSignInLink() { throw new Error("Sign-in emails need a Supabase project. In demo mode, use View as client."); },
+
+  /* ── games each partner backs ── */
+  async listPartnerGames(filter = {}) {
+    let all = load().partner_games;
+    if (filter.clientId) all = all.filter(l => l.client_id === filter.clientId);
+    return clone(all);
+  },
+  async setPartnerGames(clientId, gameIds) {
+    const s = load();
+    const { add, remove } = diffLinks(s.partner_games.filter(l => l.client_id === clientId).map(l => l.game_id), gameIds);
+    s.partner_games = s.partner_games.filter(l => !(l.client_id === clientId && remove.includes(l.game_id)));
+    for (const game_id of add) s.partner_games.push({ client_id: clientId, game_id, created_at: now() });
+    save();
+    return clone(s.partner_games.filter(l => l.client_id === clientId));
+  },
 
   /* ── campaigns ── */
   async listCampaigns(filter = {}) {
@@ -279,13 +323,15 @@ export const demoApi = {
         || s.games.find(g => !g.catalog_id && (g.slug === c.slug || gameKey(g.name) === gameKey(c.name)));
       if (match) {
         const next = { ...match, catalog_id: c.catalog_id, catalog_source: c.catalog_source, name: c.name, subtitle: c.subtitle,
-          description: c.description || match.description, release_status: c.release_status };
+          description: c.description || match.description, release_status: c.release_status,
+          partners: c.partners || [], countries: c.countries || [] };
         if (JSON.stringify(next) !== JSON.stringify(match)) { Object.assign(match, next); changed = true; }
       } else {
         s.games.push({ ...c, seeded: false });
         changed = true;
       }
     }
+    if (autoLinkPartners(s)) changed = true;
     if (changed) { synthCache.clear(); save(); }
     return changed;
   },

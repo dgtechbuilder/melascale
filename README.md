@@ -5,7 +5,7 @@ In-game brand analytics by Kunta Content, as two platforms that share one data l
 | | Who | URL path | What it does |
 |---|---|---|---|
 | **Admin portal** | Kunta Content team | `/admin/` | Manage games (LIMA, MAZU, SANGO, HIRU, KUSHABA, IMAGINARIUM and new ones), their placements and analytics connections (API keys, SDK snippets, test events, live event stream), clients and campaigns |
-| **Client portal** | Brands | `/client/` | The original Claude Design dashboard, showing the signed-in brand's own campaigns: reach, session length, engagement, daily trend, funnel, placements, platforms, regions and live activity |
+| **Client portal** | Brands and partners | `/client/` | The original Claude Design dashboard, showing the signed-in brand's own campaigns: reach, session length, engagement, daily trend, funnel, placements, platforms, regions and live activity. Partners (AU, YMCA, Hello Tractor and others) also get **Games you back**: sessions, players, play time, platforms and regions for every game linked to them |
 
 Live site: https://dgtechbuilder.github.io/melascale/ (deployed by `.github/workflows/deploy-pages.yml` on every push to `main`).
 
@@ -19,6 +19,10 @@ client portal ◀── rollups for the client's own placements only (row-level 
 ```
 
 A **campaign** ties a client to placements in one game for a date range; it decides what that client can see.
+A **partner link** (`partner_games`) ties a client to a game it backs. Its people then see that game's
+game-level play (no placement or ad numbers, which stay with each brand's own campaigns). New partners are
+linked automatically to the catalogue games whose `partners` list names them, and staff can change the
+links on the client's page in the admin portal. Screenshot: [docs/screenshots/partner-games-light.png](docs/screenshots/partner-games-light.png).
 
 ## Demo mode vs Supabase
 
