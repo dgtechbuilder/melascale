@@ -9,6 +9,7 @@ import { EngagementChart } from "../shared/charts.jsx";
 import { Button, Card, ErrorText, Field, Input, Modal, Page, Select, Stat, Table, Tabs, Notice, useLoad } from "./ui.jsx";
 import { CampaignStatus } from "./common.jsx";
 import { go } from "./app.jsx";
+import { ShareLinksPanel } from "../shared/ShareLinks.jsx";
 
 export function CampaignsPage({ newFor }) {
   const today = isoDay();
@@ -159,6 +160,9 @@ export function CampaignDetail({ id }) {
           { key: "cpe", label: "CPE", align: "right", render: r => <span className="mono tnum">{fmtMoney(r.cpe)}</span> },
           { key: "lift", label: "vs prev", align: "right", render: r => <span className="mono tnum" style={{ color: r.lift > 0 ? "var(--good)" : r.lift < 0 ? "var(--bad)" : "var(--ink-3)" }}>{r.lift > 0 ? "+" : ""}{r.lift}%</span> },
         ]} />
+      </Card>
+      <Card title="Read-only links" sub={`Links that show ${client.name}'s results page to anyone, without signing in`}>
+        <ShareLinksPanel api={api} campaign={campaign} demo={isDemo} />
       </Card>
       {editing && <CampaignModal campaign={campaign} games={data.games} clients={data.clients} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
     </Page>

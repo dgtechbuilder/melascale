@@ -4,8 +4,10 @@
    VITE_CATALOG_SUPABASE_KEY to point at another project. Nothing here writes. */
 import { hashString } from "./format.js";
 
-export const CATALOG_URL = (import.meta.env.VITE_CATALOG_SUPABASE_URL || "https://nxjwjklugmwnrlngzrub.supabase.co").replace(/\/$/, "");
-export const CATALOG_KEY = import.meta.env.VITE_CATALOG_SUPABASE_KEY || "sb_publishable_zV6LWeLUBEDvxO9V_ifnOQ_jvbnx6bi";
+// `|| {}` lets Node (npm test) load this file; Vite fills import.meta.env at build time.
+const env = import.meta.env || {};
+export const CATALOG_URL = (env.VITE_CATALOG_SUPABASE_URL || "https://nxjwjklugmwnrlngzrub.supabase.co").replace(/\/$/, "");
+export const CATALOG_KEY = env.VITE_CATALOG_SUPABASE_KEY || "sb_publishable_zV6LWeLUBEDvxO9V_ifnOQ_jvbnx6bi";
 export const CATALOG_SOURCE = "MelaPress";
 
 const COLUMNS = "id,slug,title,subtitle,category,platforms,release_status,status,description,tags,created_at";

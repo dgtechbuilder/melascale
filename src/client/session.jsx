@@ -8,6 +8,7 @@ import { campaignStatus, labelOf, CAMPAIGN_STATUSES } from "../shared/schema.js"
 import { applyCampaignView } from "./data.jsx";
 import { App } from "./app.jsx";
 import { ClientCtx } from "./context.js";
+import { ShareLinksPanel } from "../shared/ShareLinks.jsx";
 
 
 const LAST_CAMPAIGN_KEY = "mela-scale.client.campaign";
@@ -36,6 +37,7 @@ function ClientWorkspace({ session }) {
   const [version, setVersion] = useState(0);
   const [health, setHealth] = useState(null);
   const [error, setError] = useState(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const today = isoDay();
 
   useEffect(() => {
@@ -102,20 +104,47 @@ function ClientWorkspace({ session }) {
     session, client, campaigns, games, current, select, health, today,
     signOut: () => api.signOut("client"),
     userInitials: initials(session.name),
+    openShare: () => setShareOpen(true),
   };
   return (
     <ClientCtx.Provider value={ctx}>
       <App dataVersion={version} key={current.id} />
+      {shareOpen && <ShareDialog campaign={current} game={games.find(g => g.id === current.game_id)} onClose={() => setShareOpen(false)} />}
     </ClientCtx.Provider>
   );
 }
 
+/* Read-only links to the campaign on screen. */
+function ShareDialog({ campaign, game, onClose }) {
+  useEffect(() => {
+    const onKey = e => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="share-scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-title">
+        <div className="share-dialog-head">
+          <div>
+            <h2 id="share-title">Share a read-only link</h2>
+            <div className="sub">{campaign.name}{game ? ` · ${game.name}` : ""}</div>
+          </div>
+          <button type="button" className="share-x" aria-label="Close" onClick={onClose} autoFocus>✕</button>
+        </div>
+        <div className="share-dialog-body">
+          <ShareLinksPanel api={api} campaign={campaign} demo={isDemo} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ── screens ── */
-function Splash({ text }) {
+export function Splash({ text }) {
   return <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "var(--ink-3)", padding: 24, textAlign: "center" }}>{text}</div>;
 }
 
-function BrandMark() {
+export function BrandMark() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
       <div style={{ width: 32, height: 32, borderRadius: 9, background: "linear-gradient(135deg, var(--primary), oklch(0.58 0.18 320))", position: "relative" }}>
@@ -129,8 +158,8 @@ function BrandMark() {
   );
 }
 
-const cardWrap = { minHeight: "100vh", display: "grid", placeItems: "center", padding: "32px 16px" };
-const panel = { width: "100%", maxWidth: 440, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, boxShadow: "var(--shadow-md)", padding: 28, display: "flex", flexDirection: "column", gap: 18 };
+export const cardWrap = { minHeight: "100vh", display: "grid", placeItems: "center", padding: "32px 16px" };
+export const panel = { width: "100%", maxWidth: 440, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, boxShadow: "var(--shadow-md)", padding: 28, display: "flex", flexDirection: "column", gap: 18 };
 const btn = { padding: "10px 14px", borderRadius: 10, border: "1px solid var(--ink)", background: "var(--ink)", color: "var(--surface)", fontWeight: 600, fontSize: 13.5 };
 const ghostBtn = { padding: "10px 12px", borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface)", fontSize: 13.5, textAlign: "left", display: "flex", alignItems: "center", gap: 10, width: "100%" };
 
