@@ -28,7 +28,7 @@ create policy partner_games_read on public.partner_games for select to authentic
 create policy partner_games_write on public.partner_games for all to authenticated
   using (public.is_staff()) with check (public.is_staff());
 
-revoke all on public.partner_games from public, anon;
+revoke all on public.partner_games from public, anon, authenticated;
 grant select, insert, delete on public.partner_games to authenticated;
 
 -- A client user can see a game when their organisation has an active campaign in it

@@ -48,7 +48,7 @@ game it backs, an error for a game it doesn't back, and can't add or remove its 
 
 ## Setup
 
-**Status (2026-11-28): the migration and seed are applied to MelaPress.** Steps 1–2 are done;
+**Status (2026-11-28): the migration, seed and `0003_partner_games.sql` are applied to MelaPress.** Steps 1–2 are done;
 start at step 3.
 
 1. Use the MelaPress project (ref `nxjwjklugmwnrlngzrub`).
