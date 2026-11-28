@@ -90,10 +90,12 @@ export function App({ dataVersion }) {
         )}
         <Footer />
       </main>
-      <div style={{ position: "fixed", top: 7, right: 28, zIndex: 10 }}>
-        <button onClick={(e) => { e.stopPropagation(); setProfileOpen(!profileOpen); }} style={{ ...avatarStyle, cursor: "pointer" }} aria-label="Account menu">{client ? client.userInitials : "KO"}</button>
-        {profileOpen && <ProfileDropdown onClose={() => setProfileOpen(false)} />}
-      </div>
+      {!(client && client.shared) && (
+        <div style={{ position: "fixed", top: 7, right: 28, zIndex: 10 }}>
+          <button onClick={(e) => { e.stopPropagation(); setProfileOpen(!profileOpen); }} style={{ ...avatarStyle, cursor: "pointer" }} aria-label="Account menu">{client ? client.userInitials : "KO"}</button>
+          {profileOpen && <ProfileDropdown onClose={() => setProfileOpen(false)} />}
+        </div>
+      )}
       <TweaksUI t={t} setTweak={setTweak} />
       {reportOpen && <ReportDrawer report={reportOpen} onClose={() => setReportOpen(null)} />}
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} darkMode={darkMode} setDarkMode={setDarkMode} />}
