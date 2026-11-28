@@ -3,6 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { toMelaGame } from "../catalog.js";
 import { PLATFORMS, labelOf } from "../schema.js";
+import { diffLinks } from "../partners.js";
 
 export function createSupabaseApi(url, anonKey) {
   const sb = createClient(url, anonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
@@ -91,6 +92,27 @@ export function createSupabaseApi(url, anonKey) {
       notify(); return row;
     },
     async removeClientUser(id) { ok(await sb.from("client_users").delete().eq("id", id)); notify(); },
+    /* Emails someone a one-time sign-in link to the client portal. Supabase creates their
+       login on first use; client_users decides what they can see once signed in. */
+    async sendSignInLink(email, redirectTo) {
+      ok(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo, shouldCreateUser: true } }));
+      return { sent: true };
+    },
+
+    /* Games each partner backs (public.partner_games). Partners read their own links; staff edit them. */
+    async listPartnerGames(filter = {}) {
+      let q = sb.from("partner_games").select("client_id,game_id,created_at");
+      if (filter.clientId) q = q.eq("client_id", filter.clientId);
+      return ok(await q);
+    },
+    async setPartnerGames(clientId, gameIds) {
+      const current = ok(await sb.from("partner_games").select("game_id").eq("client_id", clientId)).map(r => r.game_id);
+      const { add, remove } = diffLinks(current, gameIds);
+      if (remove.length) ok(await sb.from("partner_games").delete().eq("client_id", clientId).in("game_id", remove));
+      if (add.length) ok(await sb.from("partner_games").insert(add.map(game_id => ({ client_id: clientId, game_id }))));
+      notify();
+      return ok(await sb.from("partner_games").select("client_id,game_id,created_at").eq("client_id", clientId));
+    },
 
     async listCampaigns(filter = {}) {
       let q = sb.from("campaigns").select("*").order("start_date", { ascending: false });

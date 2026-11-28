@@ -8,10 +8,12 @@ import { campaignStatus, labelOf, CAMPAIGN_STATUSES } from "../shared/schema.js"
 import { applyCampaignView } from "./data.jsx";
 import { App } from "./app.jsx";
 import { ClientCtx } from "./context.js";
+import { PartnerHome } from "./partner-page.jsx";
 import { ShareLinksPanel } from "../shared/ShareLinks.jsx";
 
 
 const LAST_CAMPAIGN_KEY = "mela-scale.client.campaign";
+const VIEW_KEY = "mela-scale.client.view";
 const REFRESH_MS = 10_000;
 
 export function ClientRoot() {
@@ -33,6 +35,8 @@ function ClientWorkspace({ session }) {
   const [campaigns, setCampaigns] = useState(null);
   const [games, setGames] = useState([]);
   const [client, setClient] = useState(null);
+  const [backed, setBacked] = useState([]);
+  const [view, setView] = useState(() => { try { return localStorage.getItem(VIEW_KEY); } catch (e) { return null; } });
   const [currentId, setCurrentId] = useState(() => { try { return localStorage.getItem(LAST_CAMPAIGN_KEY); } catch (e) { return null; } });
   const [version, setVersion] = useState(0);
   const [health, setHealth] = useState(null);
@@ -42,16 +46,20 @@ function ClientWorkspace({ session }) {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([api.listCampaigns({ clientId: session.client_id }), api.listGames(), api.listClients()])
-      .then(([cs, gs, cl]) => {
+    const load = () => Promise.all([api.listCampaigns({ clientId: session.client_id }), api.listGames(), api.listClients(), api.listPartnerGames({ clientId: session.client_id })])
+      .then(([cs, gs, cl, links]) => {
         if (!alive) return;
         const visible = cs.filter(c => c.status !== "draft");
-        setCampaigns(visible);
-        setGames(gs);
-        setClient(cl.find(c => c.id === session.client_id) || { id: session.client_id, name: session.name });
+        // Keep the same objects when nothing changed, so a refresh doesn't restart the dashboard.
+        setCampaigns(same(visible));
+        setGames(same(gs));
+        setBacked(same(links.map(l => l.game_id).filter(id => gs.some(g => g.id === id))));
+        setClient(same(cl.find(c => c.id === session.client_id) || { id: session.client_id, name: session.name }));
       })
       .catch(e => alive && setError(e.message));
-    return () => { alive = false; };
+    load();
+    const off = api.subscribe(load);
+    return () => { alive = false; off(); };
   }, [session.client_id]);
 
   const current = useMemo(() => {
@@ -80,38 +88,52 @@ function ClientWorkspace({ session }) {
     setVersion(v => v + 1);
   }, [current, client, games, today]);
 
+  // Partners with no campaigns land on their games; everyone else on campaign analytics.
+  const showGames = backed.length > 0 && (view === "games" || !current);
+
   useEffect(() => {
-    if (!current) return;
+    if (!current || showGames) return;
     let alive = true;
     const run = () => loadView().catch(e => alive && setError(e.message));
     run();
     const t = setInterval(run, REFRESH_MS);
     const off = api.subscribe(run);
     return () => { alive = false; clearInterval(t); off(); };
-  }, [loadView, current]);
+  }, [loadView, current, showGames]);
 
+  const remember = (v) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch (e) {} };
   const select = (id) => {
     setCurrentId(id);
     try { localStorage.setItem(LAST_CAMPAIGN_KEY, id); } catch (e) {}
   };
+  const showCampaigns = (id) => { if (id) select(id); remember("campaigns"); };
 
   if (error) return <Splash text={`Couldn't load your campaigns: ${error}`} />;
-  if (!campaigns) return <Splash text="Loading your campaigns…" />;
-  if (!current) return <NoCampaigns session={session} />;
-  if (version === 0) return <Splash text="Loading campaign analytics…" />;
-
+  if (!campaigns || !client) return <Splash text="Loading your account…" />;
   const ctx = {
-    session, client, campaigns, games, current, select, health, today,
+    session, client, campaigns, games, current, select, health, today, backed,
+    showGames: () => remember("games"), showCampaigns,
     signOut: () => api.signOut("client"),
     userInitials: initials(session.name),
     openShare: () => setShareOpen(true),
   };
+  if (showGames) {
+    return <ClientCtx.Provider value={ctx}><PartnerHome /></ClientCtx.Provider>;
+  }
+  if (!current) return <NoCampaigns session={session} />;
+  if (version === 0) return <Splash text="Loading campaign analytics…" />;
+
   return (
     <ClientCtx.Provider value={ctx}>
       <App dataVersion={version} key={current.id} />
       {shareOpen && <ShareDialog campaign={current} game={games.find(g => g.id === current.game_id)} onClose={() => setShareOpen(false)} />}
     </ClientCtx.Provider>
   );
+}
+
+/* setState updater that keeps the previous value when the new one is equal. */
+function same(next) {
+  return (prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
 }
 
 /* Read-only links to the campaign on screen. */
@@ -175,17 +197,17 @@ function SignIn({ session }) {
       <div style={panel}>
         <BrandMark />
         <div>
-          <h1 style={{ fontSize: 22, margin: "4px 0 4px", letterSpacing: "-0.02em" }}>Sign in to your campaign analytics</h1>
-          <div style={{ color: "var(--ink-3)", fontSize: 13 }}>In-game brand performance from Kunta Content's games.</div>
+          <h1 style={{ fontSize: 22, margin: "4px 0 4px", letterSpacing: "-0.02em" }}>Sign in for brands and partners</h1>
+          <div style={{ color: "var(--ink-3)", fontSize: 13 }}>Campaign analytics and play across the Kunta Content games you back.</div>
         </div>
         {session && session.kind !== "client" && (
           <div style={{ fontSize: 12.5, background: "var(--accent-soft)", padding: "8px 10px", borderRadius: 8 }}>
-            {session.email} doesn't have client access. Ask your Kunta Content contact to add you.
+            {session.email} isn't linked to a brand or partner yet. Ask your Kunta Content contact to add you.
           </div>
         )}
         {isDemo ? (
           <>
-            <div className="mono" style={{ fontSize: 11, color: "var(--ink-3)", letterSpacing: "0.08em", textTransform: "uppercase" }}>Demo · choose a client account</div>
+            <div className="mono" style={{ fontSize: 11, color: "var(--ink-3)", letterSpacing: "0.08em", textTransform: "uppercase" }}>Demo · choose an account</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {clients.map(c => (
                 <button key={c.id} type="button" style={ghostBtn} onClick={() => api.signInAsClient(c.id)}>
@@ -198,7 +220,7 @@ function SignIn({ session }) {
                 </button>
               ))}
             </div>
-            <div style={{ fontSize: 11.5, color: "var(--ink-3)" }}>Demo mode stores data in this browser only. Connect Supabase for real client logins.</div>
+            <div style={{ fontSize: 11.5, color: "var(--ink-3)" }}>Demo mode stores data in this browser only. Connect Supabase for real brand and partner logins.</div>
           </>
         ) : sent ? (
           <div style={{ fontSize: 13.5 }}>Check <b>{email}</b> for a sign-in link.</div>
@@ -221,9 +243,9 @@ function NoCampaigns({ session }) {
     <div style={cardWrap}>
       <div style={panel}>
         <BrandMark />
-        <h1 style={{ fontSize: 20, margin: 0 }}>No campaigns yet</h1>
+        <h1 style={{ fontSize: 20, margin: 0 }}>Nothing to show yet</h1>
         <div style={{ color: "var(--ink-2)", fontSize: 13.5 }}>
-          {session.name} doesn't have a campaign running in a Kunta Content game yet. Your analytics appear here as soon as one is set up.
+          {session.name} doesn't have a campaign in a Kunta Content game or a game linked to it yet. Your analytics appear here as soon as your Kunta Content contact sets one up.
         </div>
         <button type="button" style={{ ...ghostBtn, justifyContent: "center" }} onClick={() => api.signOut("client")}>Sign out</button>
       </div>

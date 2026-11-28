@@ -210,6 +210,52 @@ main { min-width: 0; }
 }
 .tweaks-launcher:hover { background: var(--surface-2); color: var(--ink); }
 
+/* ── Partner portal: games a partner backs (src/client/partner-page.jsx) ── */
+.pg { min-height: 100vh; background: var(--bg); }
+.pg-top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 28px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.pg-brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+.pg-logo { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--primary), oklch(0.58 0.18 320)); position: relative; flex-shrink: 0; }
+.pg-logo span { position: absolute; left: 9px; right: 9px; top: 13px; height: 2px; background: white; border-radius: 2px; }
+.pg-eyebrow { font-size: 10.5px; color: var(--ink-3); letter-spacing: 0.08em; text-transform: uppercase; }
+.pg-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pg-btn { padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.pg-btn:hover { background: var(--surface-2); }
+.pg-user { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pg-avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: white; font-size: 11px; font-weight: 600; background: linear-gradient(135deg, oklch(0.7 0.12 45), oklch(0.55 0.16 25)); flex-shrink: 0; }
+.pg-main { max-width: 1180px; margin: 0 auto; padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+.pg-h1 { margin: 4px 0 2px; font-size: 28px; letter-spacing: -0.02em; font-weight: 600; }
+.pg-demo { margin-left: 8px; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--ink-2); }
+.pg-note { font-size: 13px; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.pg-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.pg-kpi { padding: 14px 16px; }
+.pg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pg-game { padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pg-chip { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: white; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+.pg-status { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
+.pg-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); display: inline-block; }
+.pg-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pg-label { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
+.pg-num { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
+.pg-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.pg-bar { height: 5px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-top: 3px; }
+.pg-bar span { display: block; height: 100%; background: var(--primary); border-radius: 3px; }
+.pg-empty { font-size: 13px; color: var(--ink-2); background: var(--surface-2); border-radius: 10px; padding: 14px; }
+.pg-facts { margin: 0; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line-2); padding-top: 12px; }
+.pg-fact { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; font-size: 12.5px; }
+.pg-fact dd { margin: 0; color: var(--ink-2); }
+.pg-pill { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.pg-foot { font-size: 12px; color: var(--ink-3); margin: 4px 0 0; }
+@media (max-width: 900px) {
+  .pg-grid { grid-template-columns: minmax(0, 1fr); }
+  .pg-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .pg-top { padding: 10px 16px; }
+  .pg-main { padding: 20px 16px; }
+  .pg-user-text { display: none; }
+  .pg-h1 { font-size: 24px; }
+  .pg-fact { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
 /* ── Read-only share links (shared/ShareLinks.jsx, client portal share dialog, share page) ── */
 .share-panel { display: flex; flex-direction: column; gap: 14px; font-size: 13.5px; }
 .share-lede { margin: 0; color: var(--ink-2); line-height: 1.5; }

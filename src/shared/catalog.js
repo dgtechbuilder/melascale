@@ -10,7 +10,7 @@ export const CATALOG_URL = (env.VITE_CATALOG_SUPABASE_URL || "https://nxjwjklugm
 export const CATALOG_KEY = env.VITE_CATALOG_SUPABASE_KEY || "sb_publishable_zV6LWeLUBEDvxO9V_ifnOQ_jvbnx6bi";
 export const CATALOG_SOURCE = "MelaPress";
 
-const COLUMNS = "id,slug,title,subtitle,category,platforms,release_status,status,description,tags,created_at";
+const COLUMNS = "id,slug,title,subtitle,category,platforms,release_status,status,description,tags,partners,partner_countries,created_at";
 const HUES = [145, 210, 270, 30, 350, 55, 190, 320];
 
 /* Raw rows from public.games, ordered by title. */
@@ -74,6 +74,8 @@ export function toMelaGame(row, extra = null) {
     dau: 0,
     description: row.description || "",
     release_status: row.release_status || null,
+    partners: Array.isArray(row.partners) ? row.partners : [],
+    countries: Array.isArray(row.partner_countries) ? row.partner_countries : [],
     catalog_id: row.id,
     catalog_source: CATALOG_SOURCE,
     created_at: row.created_at,

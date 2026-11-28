@@ -24,6 +24,7 @@ sign-in, connect a Supabase project.
 | Piece | Where | What it does |
 |---|---|---|
 | `supabase/migrations/0001_mela_scale.sql` | Postgres | New tables (`mela_games`, `staff`, `placements`, `clients`, `client_users`, `campaigns`, `api_keys`, `events`), row-level security, and the functions the portals call. It reuses MelaPress's `public.games` and never creates, alters or drops it; it only adds two policies so Mela Scale staff can add and edit catalogue games |
+| `supabase/migrations/0003_partner_games.sql` | Postgres | `partner_games`: which games each partner (a `clients` row) backs. Lets a partner's portal users read game-level analytics for those games. Backfills links for existing clients named in `games.partners` |
 | `supabase/functions/ingest` | Edge function | Games POST events here with an API key. Validates, then writes to `events` with the service role |
 | `supabase/seed.sql` | Postgres | Mela Scale settings for every catalogue game and the HIRU placements. Never inserts into the catalogue. Optional |
 | `admin/`, `client/` | Static site | The two portals. They read through Supabase with the signed-in user's session |
@@ -34,6 +35,9 @@ sign-in, connect a Supabase project.
 - **Client users**: emails in `public.client_users`. They see their own client, its active (non-draft)
   campaigns, the games and placements in those campaigns, and analytics for those placements.
   They never see other brands' placements, API keys or raw events outside their placements.
+- **Partners** are clients too. For each game linked to them in `public.partner_games` they also see the
+  game's session-level analytics (sessions, players, play time by day, platform and region) on the
+  **Games you back** page. Placement rows, reach and raw events stay limited to their own campaigns.
 - **Games** don't sign in. Each build sends events with an API key created in the admin portal.
   Keys are stored as SHA-256 hashes and shown once.
 
@@ -46,10 +50,12 @@ sign-in, connect a Supabase project.
 
 These rules were checked against Postgres 16: a client user gets only their own rows, gets an error
 when asking for a rival's placement reach, and can't create keys or campaigns; anonymous requests see nothing.
+The partner links were checked the same way: a partner gets session rows but no rival placement rows for a
+game it backs, an error for a game it doesn't back, and can't add or remove its own links.
 
 ## Setup
 
-**Status (2026-11-28): `0001_mela_scale.sql` and the seed are applied to MelaPress.
+**Status (2026-11-28): `0001_mela_scale.sql`, the seed and `0003_partner_games.sql` (partner logins) are applied to MelaPress.
 `0002_campaign_share_links.sql` (read-only share links) is not applied yet**: run it in the SQL editor
 or with `supabase db push`. Until it is, the share buttons show an error in Supabase mode; demo mode
 needs nothing.
@@ -64,6 +70,8 @@ needs nothing.
    ```
    or paste `supabase/migrations/0001_mela_scale.sql` and `supabase/seed.sql` into the SQL editor.
 3. Add your team: `insert into public.staff (email, name) values ('you@kuntacontent.com', 'You');`
+   Then add partners from the admin portal (**Clients & partners**): the "Partners named in the catalogue"
+   list has one-click **Add partner** for every name on `games.partners`, which links it to those games.
 4. Deploy the ingest function. Games have no Supabase login, so JWT checks are off; the API key is the credential:
    ```bash
    supabase functions deploy ingest --no-verify-jwt
@@ -93,6 +101,10 @@ deleted until its campaigns are (`on delete restrict`).
 3. **Admin → Clients → Add client** with the brand contact's email. That email can sign in to the client portal.
 4. **New campaign**: pick the client, game, dates, budget and placements. Drafts stay hidden from the client.
 5. The client signs in at `/client/` with an email link and sees only that campaign's analytics.
+6. **Partners**: on the client's page, tick the games they back under **Games they back**, add their people
+   under **Client portal access**, and press **Send sign-in link** to invite them. Supabase's built-in email
+   only delivers to your project's team members and a few messages an hour; set up custom SMTP
+   (Authentication → Emails) before inviting partners.
 
 ## Scaling notes
 

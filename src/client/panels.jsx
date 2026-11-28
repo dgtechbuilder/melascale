@@ -114,6 +114,19 @@ export function Workspace() {
               </button>
             );
           })}
+          {ctx.backed && ctx.backed.length > 0 && (
+            <>
+              <div style={{ height: 1, background: "var(--line-2)", margin: "4px 6px" }} />
+              <button onClick={() => { setOpen(false); ctx.showGames(); }} style={{
+                display: "flex", alignItems: "center", gap: 10, padding: "8px 10px",
+                border: "none", background: "transparent", borderRadius: 8, cursor: "pointer", textAlign: "left", width: "100%",
+              }}>
+                <span style={{ width: 20, textAlign: "center", color: "var(--ink-3)" }}>◎</span>
+                <span style={{ flex: 1, fontSize: 12.5, fontWeight: 500, color: "var(--ink)" }}>Games you back</span>
+                <span className="mono" style={{ fontSize: 10.5, color: "var(--ink-3)" }}>{ctx.backed.length}</span>
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
