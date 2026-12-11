@@ -65,7 +65,7 @@ function Shell({ session }) {
     case "campaigns": page = id && id !== "new" ? <CampaignDetail id={id} /> : <CampaignsPage newFor={id === "new" ? (sub || "") : null} />; break;
     case "clients": page = id ? <ClientDetail id={id} /> : <ClientsPage />; break;
     case "events": page = <EventsPage />; break;
-    case "settings": page = <SettingsPage session={session} />; break;
+    case "settings": page = <SettingsPage session={session} tab={id} gameParam={sub} engineParam={parts[3]} />; break;
     default: page = <OverviewPage />;
   }
 

@@ -47,6 +47,7 @@ export function EventLine({ e, games, placements }) {
       <span className="mono adm-muted adm-small">{timeAgo(e.ts)}</span>
       <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         <span className="adm-type">{e.type}</span>{" "}
+        {e.name && <span className="mono adm-small">{e.name}{e.type === "progression" && e.props && e.props.status ? ` · ${e.props.status}` : ""} </span>}
         {g && <b style={{ fontWeight: 600 }}>{g.name}</b>}
         {p && <span className="adm-muted"> · {p.name}</span>}
         <span className="adm-muted"> · {labelOf(PLATFORMS, e.platform)} · {labelOf(REGIONS, e.region)}</span>

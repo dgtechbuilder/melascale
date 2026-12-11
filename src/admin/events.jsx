@@ -33,7 +33,7 @@ export function EventsPage() {
       <Card pad={false}>
         <Table rows={rows} empty="No events yet. Send a test event from a game's Connect tab, or start the traffic simulator." columns={[
           { key: "ts", label: "When", render: e => <span className="mono adm-small" title={e.ts}>{timeAgo(e.ts)}</span> },
-          { key: "type", label: "Event", render: e => <span className="adm-type">{e.type}</span> },
+          { key: "type", label: "Event", render: e => <span><span className="adm-type">{e.type}</span>{e.name && <span className="mono adm-small"> {e.name}{e.type === "progression" && e.props && e.props.status ? ` · ${e.props.status}` : ""}</span>}</span> },
           { key: "game", label: "Game", render: e => (games.find(g => g.id === e.game_id) || {}).name || "—" },
           { key: "pl", label: "Placement", render: e => { const p = placements.find(x => x.id === e.placement_id); return p ? <span>{p.name}<div className="mono adm-small adm-muted">{p.key}</div></span> : <span className="adm-muted">—</span>; } },
           { key: "where", label: "Platform · region", render: e => <span className="adm-small">{labelOf(PLATFORMS, e.platform)} · {labelOf(REGIONS, e.region)}</span> },
