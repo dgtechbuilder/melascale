@@ -72,6 +72,7 @@ SDKs in [`sdk/`](sdk), published with the site at `<site>/sdk/` (zips per engine
 | Engine | Files | Highlights |
 |---|---|---|
 | Unity 2019.4+ | `sdk/unity/` | No-code bootstrap component; `MelaPlacement` component measures impressions and viewability |
+| Unreal Engine 5 | `sdk/unreal/MelaScale/` | Plugin with Project Settings, a game-instance subsystem (all Blueprint-callable) and a `Mela Placement` component |
 | JavaScript / HTML5 | `sdk/mela-sdk.js`, `mela-sdk.mjs` | No dependencies; `observeElement` for DOM, `placement().update()` for canvas games |
 | React | `sdk/react/mela-react.js` | `MelaProvider`, `usePlacement` (ref-based viewability), `useMela` |
 | Three.js | `sdk/three/mela-three.js` | Projects meshes through the camera, optional occlusion check |
@@ -107,7 +108,7 @@ Then open http://localhost:5173/admin/ or http://localhost:5173/client/.
 | `src/client/` | Client portal: sign-in and campaign switcher (`session.jsx`) around the original dashboard |
 | `supabase/` | Database migrations with row-level security, seed data, the `ingest` edge function and its shared rules (`functions/_shared/`); `melapress/` records SQL applied to the MelaPress project |
 | `tests/` | Unit tests (`npm test`, Node's built-in runner) |
-| `sdk/` | Game SDKs: JavaScript (+ React and Three.js helpers), Unity, Godot. `build/sdk-files.js` publishes them at `<site>/sdk/` with a zip per engine |
+| `sdk/` | Game SDKs: JavaScript (+ React and Three.js helpers), Unity, Unreal plugin, Godot. `build/sdk-files.js` publishes them at `<site>/sdk/` with a zip per engine |
 | `docs/` | Backend setup, game integration guide, design system notes |
 
 Sections of the client dashboard that have no live source yet (social listening, holdout lift,

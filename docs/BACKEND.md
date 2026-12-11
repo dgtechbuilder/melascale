@@ -25,7 +25,8 @@ sign-in, connect a Supabase project.
 |---|---|---|
 | `supabase/migrations/0001_mela_scale.sql` | Postgres | New tables (`mela_games`, `staff`, `placements`, `clients`, `client_users`, `campaigns`, `api_keys`, `events`), row-level security, and the functions the portals call. It reuses MelaPress's `public.games` and never creates, alters or drops it; it only adds two policies so Mela Scale staff can add and edit catalogue games |
 | `supabase/migrations/0003_partner_games.sql` | Postgres | `partner_games`: which games each partner (a `clients` row) backs. Lets a partner's portal users read game-level analytics for those games. Backfills links for existing clients named in `games.partners` |
-| `supabase/functions/ingest` | Edge function | Games POST events here with an API key. Validates, then writes to `events` with the service role. The shared ingest rules for the next version are in `supabase/functions/_shared/` |
+| `supabase/migrations/0004_ingest_api_v1_1.sql` | Postgres | Ingest API v1.1: `events.event_id` (unique per game, so retried batches are stored once), `events.name`, the `progression` and `custom` event types, and `event_breakdown()` (staff-only counts behind the Progression and Custom events cards). Additive; existing rollups are unchanged |
+| `supabase/functions/ingest` | Edge function | Games POST events here with an API key (GET checks a key). Validates with `supabase/functions/_shared/event-spec.js`, the same rules the demo backend uses, then writes to `events` with the service role. Needs 0004 |
 | `supabase/seed.sql` | Postgres | Mela Scale settings for every catalogue game and the HIRU placements. Never inserts into the catalogue. Optional |
 | `admin/`, `client/` | Static site | The two portals. They read through Supabase with the signed-in user's session |
 
@@ -56,10 +57,10 @@ game it backs, an error for a game it doesn't back, and can't add or remove its 
 ## Setup
 
 **Status (2026-12-11): `0001` to `0003` and the seed are applied to MelaPress, and the ingest function
-is deployed (version 1).** The game API in the admin portal (API keys, Developer docs, SDKs) works fully in
-demo mode. Against MelaPress, the seven core events work today; progression and custom events, retry
-de-duplication and the key check need migration 0004 and the new ingest function, which are in a follow-up
-pull request. Until then the Progression and Custom events cards say so.
+is deployed (version 1). `0004_ingest_api_v1_1.sql` is not applied yet, and the deployed ingest function is the
+older one.** Apply 0004 first, then redeploy the function (the new function writes `event_id` and `name`,
+which only exist after 0004). The old function keeps working after 0004 is applied, so there is no window
+where ingest is down. Until then the Progression and Custom events cards say the migration is missing.
 
 1. Use the MelaPress project (ref `nxjwjklugmwnrlngzrub`).
 2. Run the migrations in order, then (optionally) the seed:
@@ -78,6 +79,8 @@ pull request. Until then the Progression and Custom events cards say so.
    ```bash
    supabase functions deploy ingest --no-verify-jwt
    ```
+   Check it with a key from **Settings → API keys**: `curl https://<ref>.supabase.co/functions/v1/ingest -H "x-api-key: msk_…"`
+   answers `{ "ok": true, "game": … }`.
 5. In Supabase **Authentication → URL configuration**, add the portal URLs as redirect URLs
    (e.g. `https://dgtechbuilder.github.io/melascale/admin/` and `.../client/`), so email sign-in links come back to the right portal.
 6. Build the site with the project's URL and anon key:
