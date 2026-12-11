@@ -1,6 +1,6 @@
 /* Serves the game SDKs from the site, so the developer docs can link straight to them:
      <site>/sdk/mela-sdk.js, <site>/sdk/unity/MelaScale.cs, … (every file under sdk/)
-     <site>/sdk/mela-scale-unity.zip, mela-scale-unreal.zip, mela-scale-godot.zip, mela-scale-js.zip
+     <site>/sdk/mela-scale-unity.zip, mela-scale-godot.zip, mela-scale-js.zip
    `vite build` writes them into dist/sdk/; `vite dev` serves them from memory. */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -83,7 +83,6 @@ export function sdkFiles(sdkDir) {
   const pick = (test, rename) => [...files].filter(([p]) => test(p)).map(([p, data]) => ({ name: rename(p), data }));
   const bundles = {
     "mela-scale-unity.zip": pick(p => p.startsWith("unity/"), p => "MelaScale/" + p.slice("unity/".length)),
-    "mela-scale-unreal.zip": pick(p => p.startsWith("unreal/"), p => p.slice("unreal/".length)),
     "mela-scale-godot.zip": pick(p => p.startsWith("godot/"), p => "addons/mela_scale/" + p.slice("godot/".length)),
     "mela-scale-js.zip": pick(p => /^(mela-sdk\.m?js|react\/|three\/)/.test(p), p => "mela-scale/" + p),
   };

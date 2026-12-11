@@ -17,6 +17,12 @@ downloads. This page is the same material for reading in the repository.
 
 One endpoint, JSON over HTTPS, a write-only key per game (API version 1.1).
 
+> **Live status (2026-12-11):** the ingest function deployed on MelaPress is still version 1. It accepts
+> the seven core events (sessions, impression, viewable, interaction, click, conversion) and ignores
+> `event_id`. The `progression` and `custom` events, retry de-duplication and the `GET` key check arrive
+> with the follow-up pull request that applies migration 0004 and redeploys the function. Demo mode
+> already supports everything below.
+
 | | |
 |---|---|
 | Send events | `POST https://<project>.supabase.co/functions/v1/ingest` with `x-api-key: msk_…` and `{ "events": [ … ] }` |
@@ -76,7 +82,7 @@ write-only telemetry.
 
 All SDK files are in [`sdk/`](../sdk) and published with the site at `<site>/sdk/`
 (e.g. `https://dgtechbuilder.github.io/melascale/sdk/mela-sdk.js`), with a zip per engine:
-`mela-scale-unity.zip`, `mela-scale-unreal.zip`, `mela-scale-godot.zip`, `mela-scale-js.zip`.
+`mela-scale-unity.zip`, `mela-scale-godot.zip`, `mela-scale-js.zip`.
 
 ### Unity (2019.4+): `sdk/unity/`
 
@@ -92,22 +98,6 @@ MelaScale.Interaction("coastal-market-billboard");
 MelaScale.LevelComplete("world-1", score: 420);
 MelaScale.Track("item_crafted", new Dictionary<string, object> { { "item", "hoe" } });
 MelaScale.Verify();   // logs "[mela] key OK" with the game's placement keys
-```
-
-### Unreal Engine (5.0+): `sdk/unreal/MelaScale/`
-
-Copy to `YourProject/Plugins/MelaScale` and build. Configure in **Project Settings → Plugins → Mela Scale**
-(endpoint, key, region; a session starts automatically). Add the **Mela Placement** component to branded
-actors. Everything is Blueprint-callable via **Get MelaScaleSubsystem**. From C++ (add `"MelaScale"` to your
-module's dependencies):
-
-```cpp
-if (UMelaScaleSubsystem* Mela = UMelaScaleSubsystem::Get(this))
-{
-    Mela->Impression(TEXT("coastal-market-billboard"));
-    Mela->Progression(EMelaProgressionStatus::Complete, TEXT("world-1"), 420);
-    Mela->TrackEvent(TEXT("item_crafted"), {{TEXT("item"), TEXT("hoe")}});
-}
 ```
 
 ### JavaScript / HTML5: `sdk/mela-sdk.js` (or `mela-sdk.mjs` as an ES module)
@@ -175,11 +165,9 @@ curl -X POST "https://<project>.supabase.co/functions/v1/ingest" \
 ## How the SDKs were checked
 
 - The ingest rules (`supabase/functions/_shared/event-spec.js`) and request handling are unit-tested in Node
-  and type-checked and run under Deno; migration 0004 was run on Postgres 16 (dedupe, constraint, staff-only reads).
+  and type-checked and run under Deno.
 - The JavaScript SDK, React hook and Three.js helper are tested in Node against the real ingest handler and
   in Chromium (impressions, viewability timing, retries, beacons).
 - The Unity scripts and the guide's C# samples compile with Mono against stand-ins for the UnityEngine APIs,
   and their JSON passes the ingest rules.
 - The Godot autoload ran headless in Godot 4.3 against a local server (batches, a 503 retry, player id kept).
-- The Unreal plugin follows UE 5 APIs but was not compiled here (no engine in the build environment);
-  build it once in a project before shipping.

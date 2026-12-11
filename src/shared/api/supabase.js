@@ -157,6 +157,11 @@ export function createSupabaseApi(url, anonKey) {
     async verifyKey(apiKey) {
       const res = await fetch(api.ingestUrl, { method: "GET", headers: { "x-api-key": apiKey } });
       const body = await res.json().catch(() => ({}));
+      if (res.status === 405) {
+        /* The version 1 ingest function only takes POST. */
+        const e = new Error("The deployed ingest endpoint is the older version, which can't check keys yet. Send a test event instead.");
+        e.status = 405; throw e;
+      }
       if (!res.ok || !body.ok) { const e = new Error(body.error || `Key check failed (${res.status})`); e.status = res.status; throw e; }
       return body;
     },

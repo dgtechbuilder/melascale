@@ -202,7 +202,7 @@ function GameAnalytics({ game, placements }) {
 function GameEventsCards({ game, breakdown }) {
   const guide = <a className="adm-link" href={`#/settings/docs/${game.id}`}>integration guide</a>;
   if (breakdown === null) {
-    return <Notice tone="muted">Level progression and custom events appear here once the database has migration 0004 (see docs/BACKEND.md).</Notice>;
+    return <Notice tone="muted">Level progression and custom events appear here once the live database is updated for them (migration 0004, see docs/BACKEND.md).</Notice>;
   }
   const levels = progressionByLevel(breakdown);
   const custom = breakdown.filter(r => r.type === "custom");

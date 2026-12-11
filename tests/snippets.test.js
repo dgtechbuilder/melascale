@@ -40,7 +40,7 @@ test("placeholders are used when there's no key or placement yet", () => {
 });
 
 test("download links point at files the build publishes", () => {
-  const published = new Set(["mela-sdk.js", "mela-sdk.mjs", "mela-scale-unity.zip", "mela-scale-unreal.zip", "mela-scale-godot.zip", "mela-scale-js.zip"]);
+  const published = new Set(["mela-sdk.js", "mela-sdk.mjs", "mela-scale-unity.zip", "mela-scale-godot.zip", "mela-scale-js.zip"]);
   for (const e of ENGINES) for (const d of guide(e.id, ctx).downloads) {
     assert.ok(d.href.startsWith(ctx.sdkBase), d.href);
     assert.ok(published.has(d.href.slice(ctx.sdkBase.length)), d.href);
@@ -61,15 +61,10 @@ test("JavaScript, React and Three.js samples only call methods the SDK has", () 
   for (const [, m] of allText("three").matchAll(/\bplacements\.(\w+)\(/g)) assert.match(three, new RegExp(`\\n    ${m}\\(`), `three: placements.${m}`);
 });
 
-test("Unity, Unreal and Godot samples only call functions those SDKs define", () => {
+test("Unity and Godot samples only call functions those SDKs define", () => {
   const unity = read("sdk/unity/MelaScale.cs") + read("sdk/unity/MelaPlacement.cs");
   for (const [, m] of allText("unity").matchAll(/\bMelaScale\.(\w+)\(/g)) assert.match(unity, new RegExp(`public static \\w+ ${m}\\(`), `Unity: MelaScale.${m}`);
   for (const [, m] of allText("unity").matchAll(/GetComponent<MelaPlacement>\(\)\.(\w+)\(/g)) assert.match(unity, new RegExp(`public void ${m}\\(`), `Unity: MelaPlacement.${m}`);
-
-  const unrealH = read("sdk/unreal/MelaScale/Source/MelaScale/Public/MelaScaleSubsystem.h");
-  for (const [, m] of allText("unreal").matchAll(/(?:Mela->|->)(\w+)\(/g)) assert.match(unrealH, new RegExp(`\\b${m}\\(`), `Unreal: ${m}`);
-  const settings = read("sdk/unreal/MelaScale/Source/MelaScale/Public/MelaScaleSettings.h");
-  for (const [, k] of allText("unreal").matchAll(/^(\w+)=/gm)) assert.match(settings, new RegExp(`\\b${k}\\b`), `Unreal ini key ${k}`);
 
   const godot = read("sdk/godot/mela_scale.gd");
   for (const [, m] of allText("godot").matchAll(/\bMelaScale\.(\w+)\(/g)) assert.match(godot, new RegExp(`^func ${m}\\(`, "m"), `Godot: MelaScale.${m}`);

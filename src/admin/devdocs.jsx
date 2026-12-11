@@ -72,7 +72,7 @@ export function DeveloperDocs({ gameParam, engineParam }) {
             <span className="adm-docs-num">2</span>
             <div>
               <b>Add the SDK for your engine</b>
-              <div className="adm-muted adm-small">Unity, Unreal, JavaScript, React, Three.js, Godot, or plain HTTP from anything else.</div>
+              <div className="adm-muted adm-small">Unity, JavaScript, React, Three.js, Godot, or plain HTTP from anything else.</div>
               <div style={{ marginTop: 8 }}><a className="adm-btn adm-btn-ghost" style={{ textDecoration: "none" }} href="#engine-guide" onClick={e => { e.preventDefault(); document.getElementById("engine-guide")?.scrollIntoView({ behavior: "smooth" }); }}>Pick your engine ↓</a></div>
             </div>
           </li>
