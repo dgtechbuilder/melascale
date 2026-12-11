@@ -16,7 +16,7 @@ const TABS = [
 const SUBS = {
   general: "Data backend and team access",
   keys: "Keys that let game builds send analytics",
-  docs: "How to connect a game: Unity, JavaScript, React, Three.js, Godot or plain HTTP",
+  docs: "How to connect a game: Unity, Unreal, JavaScript, React, Three.js, Godot or plain HTTP",
 };
 
 export function SettingsPage({ session, tab, gameParam, engineParam }) {

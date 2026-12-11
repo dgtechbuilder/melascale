@@ -166,8 +166,9 @@ export function createSupabaseApi(url, anonKey) {
       return body;
     },
 
+    /* "*" so event names show once 0004 adds the name column, and nothing breaks before it. */
     async listEvents({ gameId, limit = 50 } = {}) {
-      let q = sb.from("events").select("id,game_id,placement_id,type,session_id,player_id,platform,region,ts,props,source").order("ts", { ascending: false }).limit(limit);
+      let q = sb.from("events").select("*").order("ts", { ascending: false }).limit(limit);
       if (gameId) q = q.eq("game_id", gameId);
       return ok(await q);
     },

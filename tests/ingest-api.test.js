@@ -4,6 +4,7 @@ import { EVENT_IDS, PLATFORM_IDS, REGION_IDS, validateEvents, checkBatch, MAX_BA
 import { createIngestHandler, sha256hex } from "../supabase/functions/_shared/ingest-handler.js";
 import { EVENT_TYPES, PLATFORMS, REGIONS } from "../src/shared/schema.js";
 import { validateBatch } from "../src/shared/ingest.js";
+import { readFileSync } from "node:fs";
 
 const NOW = Date.parse("2026-12-11T12:00:00Z");
 const PL = new Map([["coastal-market-billboard", "pl-1"], ["tractor-wrap", "pl-2"]]);
@@ -13,6 +14,14 @@ test("the portal's vocabulary matches the ingest API's", () => {
   assert.deepEqual(EVENT_TYPES.map(e => e.id), EVENT_IDS);
   assert.deepEqual(PLATFORMS.map(p => p.id), PLATFORM_IDS);
   assert.deepEqual(REGIONS.map(r => r.id), REGION_IDS);
+});
+
+test("the database check constraint allows exactly the API's event types", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/0004_ingest_api_v1_1.sql", import.meta.url), "utf8");
+  const m = sql.match(/add constraint events_type_check check \(type in \(([\s\S]*?)\)\);/);
+  assert.ok(m, "constraint found");
+  const ids = [...m[1].matchAll(/'([a-z_]+)'/g)].map(x => x[1]);
+  assert.deepEqual(ids.sort(), [...EVENT_IDS].sort());
 });
 
 test("valid events become rows with placement ids, names and event ids", () => {

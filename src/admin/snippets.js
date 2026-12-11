@@ -4,6 +4,7 @@
 
 export const ENGINES = [
   { id: "unity", label: "Unity", lang: "C#" },
+  { id: "unreal", label: "Unreal Engine", lang: "C++ / Blueprints" },
   { id: "js", label: "JavaScript / HTML5", lang: "JavaScript" },
   { id: "react", label: "React", lang: "JSX" },
   { id: "three", label: "Three.js", lang: "JavaScript" },
@@ -95,6 +96,46 @@ MelaScale.Impression("${c.p}");
 MelaScale.Viewable("${c.p}");
 MelaScale.Interaction("${c.p}");
 MelaScale.LevelComplete("world-1", score: 420);`,
+  }),
+
+  unreal: (c) => ({
+    downloads: [{ label: "mela-scale-unreal.zip", href: c.sdk + "mela-scale-unreal.zip", note: "MelaScale plugin (C++ source, Blueprint-ready)" }],
+    requirements: "Unreal Engine 5.0 or later. The plugin is C++ source, so the project needs a C++ toolchain once to build it (Blueprint-only projects: add any C++ class first).",
+    steps: [
+      { title: "Add the plugin", text: "Unzip into YourProject/Plugins so you have Plugins/MelaScale/MelaScale.uplugin. Regenerate project files and build, or open the editor and let it compile the plugin. Check Edit → Plugins → Analytics → Mela Scale is enabled." },
+      { title: "Connect it (no code)", text: "Edit → Project Settings → Plugins → Mela Scale: paste the endpoint and API key, set the region. A session starts with the game instance and ends when it shuts down. This writes to Config/DefaultGame.ini:", lang: "ini", code:
+`[/Script/MelaScale.MelaScaleSettings]
+Endpoint=${c.endpoint}
+ApiKey=${c.key}
+Region=emea
+bAutoStartSession=True` },
+      { title: "Measure brand placements automatically", text: `On the branded actor: Add Component → Mela Placement, set Placement Key to "${c.p}". It sends the impression when the actor first renders on screen and the viewable impression once half of it has stayed on screen for a second, each session. Call Interact (or Click) on the component from your overlap or use event.` },
+      { title: "From Blueprints", text: "Right-click → Get MelaScaleSubsystem, then drag off it: Impression, Viewable, Interaction, Click, Conversion, Progression (Start / Complete / Fail), Track Event (name + string map), Identify, Verify Key." },
+      { title: "From C++", text: "Add \"MelaScale\" to your game module's dependencies in YourGame.Build.cs:", lang: "C#", code: `PublicDependencyModuleNames.Add("MelaScale");` },
+      { lang: "C++", code:
+`#include "MelaScaleSubsystem.h"
+
+if (UMelaScaleSubsystem* Mela = UMelaScaleSubsystem::Get(this))
+{
+    Mela->Impression(TEXT("${c.p}"));
+    Mela->Interaction(TEXT("${c.p}"));
+    Mela->Conversion(4.99f, TEXT("${c.p}"), TEXT("USD"));
+    Mela->Progression(EMelaProgressionStatus::Complete, TEXT("world-1"), 420);
+    Mela->TrackEvent(TEXT("item_crafted"), {{TEXT("item"), TEXT("hoe")}});
+}` },
+      { title: "Check it works", text: "Tick Debug Log in the plugin settings and press Play. The Output Log shows “LogMelaScale: Key OK” with your placement keys, and events appear under Event stream within a few seconds." },
+    ],
+    quick:
+`; Unreal: unzip mela-scale-unreal.zip into YourProject/Plugins, then
+; Project Settings → Plugins → Mela Scale (or Config/DefaultGame.ini):
+[/Script/MelaScale.MelaScaleSettings]
+Endpoint=${c.endpoint}
+ApiKey=${c.key}
+Region=emea
+
+// On a branded actor: Add Component → Mela Placement, key "${c.p}"
+// C++ (or the same nodes in Blueprints via Get MelaScaleSubsystem):
+UMelaScaleSubsystem::Get(this)->Progression(EMelaProgressionStatus::Complete, TEXT("world-1"), 420);`,
   }),
 
   js: (c) => ({
