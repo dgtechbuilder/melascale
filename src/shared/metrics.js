@@ -173,13 +173,17 @@ export function buildCampaignView({ campaign, client, game, placements, rows, pr
   return { CAMPAIGN, KPIS, ENGAGEMENT_DAYS, TREND, PLACEMENT_ROWS, FUNNEL, PLATFORM_PERF, REGION_DATA, ACTIVITY, MAPS, totals: tot, spend: windowSpend, convValue };
 }
 
+const BRAND_ACTIVITY = { impression: "Impression", viewable: "Viewable impression", interaction: "Player interaction", click: "Brand click", conversion: "Conversion" };
+
 function buildActivity({ events, plById, ids, game, PLACEMENT_ROWS }) {
   const out = [];
   for (const e of events) {
     if (e.placement_id && !ids.has(e.placement_id)) continue;
     if (!e.placement_id && e.type !== "conversion") continue;
+    // Brand events only: the game's own progression and custom events aren't the brand's business.
+    const what = BRAND_ACTIVITY[e.type];
+    if (!what) continue;
     const p = plById[e.placement_id];
-    const what = { impression: "Impression", viewable: "Viewable impression", interaction: "Player interaction", click: "Brand click", conversion: "Conversion" }[e.type] || e.type;
     out.push({ t: timeAgo(e.ts), txt: `${what}${p ? ` · ${p.name} (${p.location})` : ""} · ${labelOf(PLATFORMS, e.platform)} · ${labelOf(REGIONS, e.region)}`, tag: e.type === "interaction" || e.type === "click" || e.type === "conversion" ? "up" : "info" });
     if (out.length >= 12) break;
   }
@@ -223,3 +227,22 @@ export function placementTotals(rows) {
 }
 
 export { addInto };
+
+/* Progression rows from getEventBreakdown → one row per level:
+   starts, completes, fails, players (the most players seen at any status, a lower bound on
+   unique players) and completionRate = completes ÷ starts (null when nothing started, capped at 1). */
+export function progressionByLevel(breakdown) {
+  const byLevel = new Map();
+  for (const r of breakdown || []) {
+    if (r.type !== "progression") continue;
+    const row = byLevel.get(r.name) || { level: r.name, starts: 0, completes: 0, fails: 0, players: 0 };
+    if (r.status === "start") row.starts += r.events;
+    else if (r.status === "complete") row.completes += r.events;
+    else if (r.status === "fail") row.fails += r.events;
+    row.players = Math.max(row.players, r.players);
+    byLevel.set(r.name, row);
+  }
+  return [...byLevel.values()]
+    .map(r => ({ ...r, completionRate: r.starts ? Math.min(1, r.completes / r.starts) : null }))
+    .sort((a, b) => a.level.localeCompare(b.level, undefined, { numeric: true }));
+}

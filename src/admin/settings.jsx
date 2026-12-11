@@ -1,12 +1,40 @@
-/* Settings: where the data lives, and how to move from the demo workspace to Supabase. */
+/* Settings: the data backend and team access (General), every game's API keys, and the
+   developer docs game teams follow to connect a game. Routes: #/settings, #/settings/keys,
+   #/settings/docs[/<gameId>[/<engine>]]. */
 import React, { useState } from "react";
 import { api, isDemo } from "../shared/api/index.js";
-import { Button, Card, Code, Notice, Page } from "./ui.jsx";
+import { Button, Card, Code, Notice, Page, Tabs } from "./ui.jsx";
+import { ApiKeysPanel } from "./apikeys.jsx";
+import { DeveloperDocs } from "./devdocs.jsx";
+import { go } from "./app.jsx";
 
-export function SettingsPage({ session }) {
+const TABS = [
+  { id: "general", label: "General" },
+  { id: "keys", label: "API keys" },
+  { id: "docs", label: "Developer docs" },
+];
+const SUBS = {
+  general: "Data backend and team access",
+  keys: "Keys that let game builds send analytics",
+  docs: "How to connect a game: Unity, Unreal, JavaScript, React, Three.js, Godot or plain HTTP",
+};
+
+export function SettingsPage({ session, tab, gameParam, engineParam }) {
+  const current = TABS.some(t => t.id === tab) ? tab : "general";
+  return (
+    <Page title="Settings" sub={SUBS[current]}>
+      <Tabs tabs={TABS} value={current} onChange={t => go(t === "general" ? "settings" : `settings/${t}`)} />
+      {current === "general" && <GeneralSettings session={session} />}
+      {current === "keys" && <ApiKeysPanel />}
+      {current === "docs" && <DeveloperDocs gameParam={gameParam && gameParam !== "_" ? gameParam : ""} engineParam={engineParam} />}
+    </Page>
+  );
+}
+
+function GeneralSettings({ session }) {
   const [confirm, setConfirm] = useState(false);
   return (
-    <Page title="Settings" sub="Data backend and team access">
+    <>
       <div className="adm-grid adm-grid-2">
         <Card title="Data backend" sub={isDemo ? "Demo workspace" : "Supabase"}>
           {isDemo ? (
@@ -14,7 +42,7 @@ export function SettingsPage({ session }) {
               <Notice tone="warn">This is the demo workspace. Games, clients, campaigns, keys and test events are saved in this browser only, and the 30-day history for live games is generated sample traffic.</Notice>
               <div>To collect real analytics from game builds and give clients their own logins, connect a Supabase project:</div>
               <ol className="adm-steps">
-                <li>Create a Supabase project and run <code>supabase/migrations/0001_mela_scale.sql</code>.</li>
+                <li>Create a Supabase project and run the migrations in <code>supabase/migrations/</code> in order.</li>
                 <li>Deploy the ingest function: <code>supabase functions deploy ingest --no-verify-jwt</code>.</li>
                 <li>Add your team to the <code>staff</code> table.</li>
                 <li>Build with <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> set (GitHub repository variables for the Pages deploy).</li>
@@ -49,6 +77,12 @@ export function SettingsPage({ session }) {
           </div>
         </Card>
       </div>
-    </Page>
+      <Card title="Connecting games" sub="API keys and the integration guide have their own tabs.">
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Button kind="ghost" onClick={() => go("settings/keys")}>API keys</Button>
+          <Button kind="ghost" onClick={() => go("settings/docs")}>Developer docs</Button>
+        </div>
+      </Card>
+    </>
   );
 }

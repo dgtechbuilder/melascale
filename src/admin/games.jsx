@@ -4,12 +4,14 @@ import { api, catalog } from "../shared/api/index.js";
 import { CATALOG_SOURCE } from "../shared/catalog.js";
 import { addDays, fmtDate, fmtMoney, fmtNum, isoDay, slugify, timeAgo } from "../shared/format.js";
 import { EVENT_TYPES, GAME_STATUSES, PLACEMENT_KINDS, PLATFORMS, REGIONS, labelOf, campaignStatus } from "../shared/schema.js";
-import { buildGameSummary, placementTotals } from "../shared/metrics.js";
+import { buildGameSummary, placementTotals, progressionByLevel } from "../shared/metrics.js";
 import { EngagementChart } from "../shared/charts.jsx";
 import { Badge, Button, Card, Code, Empty, ErrorText, Field, GameChip, Input, Modal, Notice, Page, Select, Stat, Table, Tabs, useLoad } from "./ui.jsx";
 import { CampaignStatus, Connection, EventLine, GameStatus, SimulatorToggle } from "./common.jsx";
 import { go } from "./app.jsx";
-import { snippets } from "./snippets.js";
+import { ENGINES, quickSnippet } from "./snippets.js";
+import { lastCreatedKey } from "./apikeys.jsx";
+import { sdkBaseUrl } from "./devdocs.jsx";
 
 const DAYS = 30;
 const HUES = [145, 210, 270, 30, 350, 55, 190, 320];
@@ -151,17 +153,18 @@ function GameAnalytics({ game, placements }) {
   const from = addDays(today, -(DAYS - 1));
   const [metric, setMetric] = useState("sessions");
   const { data } = useLoad(async () => {
-    const [rows, prev] = await Promise.all([
+    const [rows, prev, breakdown] = await Promise.all([
       api.getRollups({ gameId: game.id, from, to: today }),
       api.getRollups({ gameId: game.id, from: addDays(from, -DAYS), to: addDays(from, -1) }),
+      api.getEventBreakdown({ gameId: game.id, from, to: today }).catch(() => null),
     ]);
     const prevSum = buildGameSummary(prev, [], addDays(from, -DAYS), DAYS);
-    return { sum: buildGameSummary(rows, prev, from, DAYS), prevSeries: prevSum.series, byPl: placementTotals(rows) };
+    return { sum: buildGameSummary(rows, prev, from, DAYS), prevSeries: prevSum.series, byPl: placementTotals(rows), breakdown };
   }, [game.id], { subscribe: api.subscribe, interval: 10000 });
 
   if (!data) return <div className="adm-muted">Loading analytics…</div>;
   const { sum, byPl } = data;
-  if (!sum.sessions && !sum.impressions) {
+  if (!sum.sessions && !sum.impressions && !(data.breakdown && data.breakdown.length)) {
     return <Empty action={<a className="adm-btn adm-btn-primary" style={{ textDecoration: "none" }} href={`#/games/${game.id}/connect`}>Connect analytics</a>}>
       {game.name} hasn't sent any analytics yet. Create an API key and add the SDK to the game build.
     </Empty>;
@@ -187,6 +190,44 @@ function GameAnalytics({ game, placements }) {
           { key: "imp", label: "Impressions", align: "right", render: p => <span className="mono tnum">{fmtNum(byPl[p.id]?.impressions || 0)}</span> },
           { key: "view", label: "Viewable", align: "right", render: p => <span className="mono tnum">{byPl[p.id]?.impressions ? Math.round(byPl[p.id].viewable / byPl[p.id].impressions * 100) + "%" : "—"}</span> },
           { key: "int", label: "Interactions", align: "right", render: p => <span className="mono tnum">{fmtNum(byPl[p.id]?.interactions || 0)}</span> },
+        ]} />
+      </Card>
+      <GameEventsCards game={game} breakdown={data.breakdown} />
+    </>
+  );
+}
+
+/* Progression and custom events (ingest API v1.1). breakdown is null when the backend
+   doesn't have them yet (migration 0004 not applied). */
+function GameEventsCards({ game, breakdown }) {
+  const guide = <a className="adm-link" href={`#/settings/docs/${game.id}`}>integration guide</a>;
+  if (breakdown === null) {
+    return <Notice tone="muted">Level progression and custom events appear here once the database has migration 0004 (see docs/BACKEND.md).</Notice>;
+  }
+  const levels = progressionByLevel(breakdown);
+  const custom = breakdown.filter(r => r.type === "custom");
+  return (
+    <>
+      <Card title="Progression" sub="Levels started, completed and failed in the last 30 days" pad={false}>
+        <Table rows={levels} rowKey={r => r.level} empty={<span>No progression events yet. Send levelStart / levelComplete / levelFail from the game (see the {guide}).</span>} columns={[
+          { key: "level", label: "Level", render: r => <code className="mono adm-small">{r.level}</code> },
+          { key: "starts", label: "Starts", align: "right", render: r => <span className="mono tnum">{fmtNum(r.starts)}</span> },
+          { key: "completes", label: "Completes", align: "right", render: r => <span className="mono tnum">{fmtNum(r.completes)}</span> },
+          { key: "fails", label: "Fails", align: "right", render: r => <span className="mono tnum">{fmtNum(r.fails)}</span> },
+          { key: "rate", label: "Completion", align: "right", render: r => r.completionRate == null ? <span className="adm-muted">—</span> : (
+            <span style={{ display: "inline-flex", gap: 8, alignItems: "center", justifyContent: "flex-end" }}>
+              <span className="adm-pill-bar" aria-hidden="true"><span style={{ width: `${Math.round(r.completionRate * 100)}%` }} /></span>
+              <span className="mono tnum">{Math.round(r.completionRate * 100)}%</span>
+            </span>) },
+          { key: "players", label: "Players", align: "right", render: r => <span className="mono tnum">{fmtNum(r.players)}</span> },
+        ]} />
+      </Card>
+      <Card title="Custom events" sub="Events the game names itself, last 30 days" pad={false}>
+        <Table rows={custom} rowKey={r => r.name} empty={<span>No custom events yet. Send track("name", props) from the game (see the {guide}).</span>} columns={[
+          { key: "name", label: "Event", render: r => <code className="mono adm-small">{r.name}</code> },
+          { key: "events", label: "Count", align: "right", render: r => <span className="mono tnum">{fmtNum(r.events)}</span> },
+          { key: "players", label: "Players", align: "right", render: r => <span className="mono tnum">{fmtNum(r.players)}</span> },
+          { key: "last", label: "Last seen", align: "right", render: r => <span className="adm-small">{timeAgo(r.last_at)}</span> },
         ]} />
       </Card>
     </>
@@ -256,15 +297,21 @@ function ConnectTab({ game, placements }) {
   const events = useLoad(() => api.listEvents({ gameId: game.id, limit: 20 }), [game.id], { interval: 2500 });
   const [newKey, setNewKey] = useState(null);
   const [label, setLabel] = useState("");
-  const [lang, setLang] = useState("js");
+  const [lang, setLang] = useState(() => game.platforms.includes("webgl") && !game.platforms.includes("mobile") ? "js" : "unity");
   const [err, setErr] = useState(null);
   const endpoint = api.ingestUrl || "https://<project>.supabase.co/functions/v1/ingest";
-  const sn = useMemo(() => snippets({ endpoint, key: newKey, placements, game }), [endpoint, newKey, placements, game]);
+  const code = useMemo(() => quickSnippet(lang, { endpoint, key: newKey, placements, game, sdkBase: sdkBaseUrl() }), [lang, endpoint, newKey, placements, game]);
+  const engine = ENGINES.find(e => e.id === lang);
   const active = (keys.data || []).filter(k => !k.revoked_at);
 
   const create = async () => {
     setErr(null);
-    try { const r = await api.createApiKey(game.id, label.trim() || `${game.name} build`); setNewKey(r.key); setLabel(""); }
+    try {
+      const r = await api.createApiKey(game.id, label.trim() || `${game.name} build`);
+      lastCreatedKey.gameId = game.id;
+      lastCreatedKey.key = r.key;
+      setNewKey(r.key); setLabel("");
+    }
     catch (e) { setErr(e.message); }
   };
 
@@ -299,9 +346,10 @@ function ConnectTab({ game, placements }) {
         </Card>
       </div>
       <Card title="3 · Add the SDK to the game" sub={`Events go to ${endpoint}`}
-        actions={<Tabs value={lang} onChange={setLang} tabs={[{ id: "js", label: "WebGL / JS" }, { id: "unity", label: "Unity C#" }, { id: "curl", label: "HTTP" }]} />}>
+        actions={<a className="adm-btn adm-btn-ghost" style={{ textDecoration: "none" }} href={`#/settings/docs/${game.id}/${lang}`}>Full {engine.label} guide →</a>}>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <Code label={lang === "js" ? "JavaScript" : lang === "unity" ? "C#" : "curl"}>{sn[lang]}</Code>
+          <Tabs value={lang} onChange={setLang} tabs={ENGINES.map(e => ({ id: e.id, label: e.label }))} />
+          <Code label={engine.lang}>{code}</Code>
           <EventReference placements={placements} />
         </div>
       </Card>
@@ -326,11 +374,22 @@ function TestEvent({ game, placements, apiKey, hasKeys }) {
   const def = EVENT_TYPES.find(t => t.id === type);
   const send = async () => {
     setResult(null);
-    const ev = { event: type, session_id: "test-" + Date.now().toString(36), player_id: "tester", platform, region, props: { test: true } };
-    if (def.needsPlacement || placement) ev.placement = def.needsPlacement ? placement : undefined;
+    const ev = testEvent({ type, placement, platform, region });
     try {
       const r = await api.ingest(key.trim(), [ev]);
       setResult(r.rejected && r.rejected.length ? { tone: "bad", text: `Rejected: ${r.rejected[0].reason}` } : { tone: "good", text: `Accepted ${r.accepted} event. It shows in the feed below.` });
+    } catch (e) {
+      setResult({ tone: "bad", text: e.status === 401 ? "That API key isn't valid for any game, or it was revoked." : e.message });
+    }
+  };
+  const check = async () => {
+    setResult(null);
+    try {
+      const r = await api.verifyKey(key.trim());
+      const other = r.game && r.game.id !== game.id;
+      setResult(other
+        ? { tone: "warn", text: `That key is valid, but for ${r.game.title || "another game"}, not ${game.name}.` }
+        : { tone: "good", text: `Key OK for ${r.game && r.game.title ? r.game.title : game.name}. Placement keys it can send: ${r.placements.length ? r.placements.join(", ") : "none yet"}.` });
     } catch (e) {
       setResult({ tone: "bad", text: e.status === 401 ? "That API key isn't valid for any game, or it was revoked." : e.message });
     }
@@ -347,10 +406,24 @@ function TestEvent({ game, placements, apiKey, hasKeys }) {
         <Field label="Platform" id="t-plat"><Select id="t-plat" value={platform} onChange={e => setPlatform(e.target.value)} options={game.platforms.map(p => ({ value: p, label: labelOf(PLATFORMS, p) }))} /></Field>
         <Field label="Region" id="t-reg"><Select id="t-reg" value={region} onChange={e => setRegion(e.target.value)} options={REGIONS.map(r => ({ value: r.id, label: r.label }))} /></Field>
       </div>
-      <div><Button onClick={send} disabled={!key.trim()}>Send test event</Button></div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <Button onClick={send} disabled={!key.trim() || (def.needsPlacement && !placement)}>Send test event</Button>
+        <Button kind="ghost" onClick={check} disabled={!key.trim()}>Check key</Button>
+      </div>
       {result && <Notice tone={result.tone}>{result.text}</Notice>}
     </div>
   );
+}
+
+/* A test event of any type that the ingest API accepts. */
+export function testEvent({ type, placement, platform, region, now = Date.now() }) {
+  const def = EVENT_TYPES.find(t => t.id === type);
+  const ev = { event_id: "test-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 8), event: type, session_id: "test-" + now.toString(36), player_id: "tester", platform, region, props: { test: true } };
+  if (def && def.needsPlacement) ev.placement = placement;
+  if (type === "progression") ev.props = { test: true, status: "complete", level: "test-level", score: 100 };
+  if (type === "custom") ev.name = "test_event";
+  if (type === "session_end") ev.props = { test: true, duration_sec: 60 };
+  return ev;
 }
 
 function EventReference({ placements }) {

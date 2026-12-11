@@ -3,6 +3,7 @@
 import { buildSeed } from "../seed.js";
 import { addDays, isoDay, hashString } from "../format.js";
 import { validateBatch } from "../ingest.js";
+import { API_VERSION } from "../../../supabase/functions/_shared/event-spec.js";
 import { applyEventToRollups, rollupMapToRows, syntheticRows } from "../rollups.js";
 import { gameKey } from "../catalog.js";
 import { catalogNamesPartner, diffLinks } from "../partners.js";
@@ -11,21 +12,30 @@ import { newShareToken, shareStatus } from "../share.js";
 const STORAGE_KEY = "mela-scale.demo.v1";
 const SESSION_KEY = "mela-scale.demo.session"; // + ".staff" / ".client": each portal keeps its own demo login
 const MAX_EVENTS = 400;
+const MAX_SEEN_IDS = 5000;
+const MAX_BREAKDOWN_PLAYERS = 2000;
 
 let state = null;
 const listeners = new Set();
 const synthCache = new Map();
 
 function load() {
-  if (state) return state;
+  if (state) return withDefaults(state);
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) state = JSON.parse(raw);
   } catch (e) { state = null; }
   if (!state || !state.games) state = buildSeed(isoDay());
   if (!state.partner_games) upgradeForPartners(state);
-  if (!state.share_links) state.share_links = [];
-  return state;
+  return withDefaults(state);
+}
+
+/* Fields added after a workspace may have been saved (or rebuilt by reset()). */
+function withDefaults(s) {
+  if (!s.share_links) s.share_links = [];
+  if (!s.event_breakdown) s.event_breakdown = {};
+  if (!s.seen_event_ids) s.seen_event_ids = {};
+  return s;
 }
 
 /* Workspaces saved before partner logins: add the seed's partner accounts and links. */
@@ -230,8 +240,9 @@ export const demoApi = {
   },
 
   /* ── API keys ── */
+  /* All keys, or one game's. The hash never leaves the store. */
   async listApiKeys(gameId) {
-    return clone(load().api_keys.filter(k => k.game_id === gameId)).map(({ hash, ...k }) => k);
+    return clone(load().api_keys.filter(k => !gameId || k.game_id === gameId)).map(({ hash, ...k }) => k);
   },
   async createApiKey(gameId, label) {
     const key = randomKey();
@@ -249,17 +260,21 @@ export const demoApi = {
     save();
   },
 
-  /* ── ingest: what a game calls ── */
+  /* ── ingest: what a game calls (same rules and answers as the edge function) ── */
   async ingest(apiKey, events) {
-    const s = load();
-    const hash = await sha256(String(apiKey || ""));
-    const key = s.api_keys.find(k => k.hash === hash && !k.revoked_at);
-    if (!key) {
-      const err = new Error("Invalid or revoked API key");
-      err.status = 401;
-      throw err;
-    }
+    const key = await keyFor(apiKey);
     return ingestForGame(key.game_id, events, key);
+  },
+  /* GET on the ingest endpoint: is this key good, and which placement keys can it send? */
+  async verifyKey(apiKey) {
+    const key = await keyFor(apiKey);
+    const s = load();
+    const game = s.games.find(g => g.id === key.game_id);
+    return {
+      ok: true, api_version: API_VERSION,
+      game: { id: key.game_id, title: game ? game.name : null },
+      placements: s.placements.filter(p => p.game_id === key.game_id).map(p => p.key).sort(),
+    };
   },
 
   async listEvents({ gameId, limit = 50 } = {}) {
@@ -291,6 +306,23 @@ export const demoApi = {
     const s = load();
     const ids = new Set(s.events.filter(e => e.game_id === gameId && set.has(e.placement_id) && e.ts.slice(0, 10) >= from && e.ts.slice(0, 10) <= to).map(e => e.player_id || e.session_id));
     return Math.round(exposures * 0.38) + ids.size;
+  },
+
+  /* Progression and custom events per game: one row per (type, name, status). */
+  async getEventBreakdown({ gameId, from, to }) {
+    const days = load().event_breakdown[gameId] || {};
+    const out = new Map();
+    for (const [day, entries] of Object.entries(days)) {
+      if (day < from || day > to) continue;
+      for (const [k, v] of Object.entries(entries)) {
+        const row = out.get(k) || { type: v.type, name: v.name, status: v.status, events: 0, players: new Set(), last_at: null };
+        row.events += v.events;
+        v.players.forEach(p => row.players.add(p));
+        if (!row.last_at || v.last_at > row.last_at) row.last_at = v.last_at;
+        out.set(k, row);
+      }
+    }
+    return [...out.values()].map(r => ({ ...r, players: r.players.size })).sort((a, b) => b.events - a.events);
   },
 
   async ingestHealth() {
@@ -425,6 +457,11 @@ export const demoApi = {
     const sid = "sim-" + Math.random().toString(36).slice(2, 8);
     const pid = "player-" + Math.floor(Math.random() * 5000);
     const batch = [{ event: "session_start", session_id: sid, player_id: pid, platform, region }];
+    // Game progress and one custom event, so the progression and custom-event cards have something to show.
+    const level = "level-" + (1 + Math.floor(Math.random() * 5));
+    batch.push({ event: "progression", session_id: sid, player_id: pid, platform, region, props: { status: "start", level } });
+    batch.push({ event: "progression", session_id: sid, player_id: pid, platform, region, props: { status: Math.random() < 0.72 ? "complete" : "fail", level, score: Math.round(Math.random() * 900) } });
+    if (Math.random() < 0.4) batch.push({ event: "custom", name: ["item_crafted", "shop_opened", "tutorial_skipped"][Math.floor(Math.random() * 3)], session_id: sid, player_id: pid, platform, region });
     for (const p of pls) {
       if (Math.random() < 0.55) {
         batch.push({ event: "impression", placement: p.key, session_id: sid, player_id: pid, platform, region });
@@ -474,20 +511,61 @@ async function sharedOrThrow(token) {
   return hit;
 }
 
+async function keyFor(apiKey) {
+  const s = load();
+  const raw = String(apiKey || "").trim();
+  const err = (msg) => { const e = new Error(msg); e.status = 401; return e; };
+  if (!/^msk_[0-9a-f]{40}$/.test(raw)) throw err("Missing or malformed API key. Send it in the x-api-key header.");
+  const hash = await sha256(raw);
+  const key = s.api_keys.find(k => k.hash === hash && !k.revoked_at);
+  if (!key) throw err("Invalid or revoked API key");
+  return key;
+}
+
 function ingestForGame(gameId, events, key, source = "sdk") {
   const s = load();
   const placements = s.placements.filter(p => p.game_id === gameId);
-  const { accepted, rejected } = validateBatch(events, placements);
+  const { accepted, rejected, duplicates } = validateBatch(events, placements);
+  if (rejected.length === 1 && rejected[0].index === -1) {
+    const e = new Error(rejected[0].reason);
+    e.status = /At most/.test(rejected[0].reason) ? 413 : 400;
+    throw e;
+  }
   const map = s.live_rollups[gameId] || (s.live_rollups[gameId] = {});
+  const seen = s.seen_event_ids[gameId] || (s.seen_event_ids[gameId] = []);
+  const seenSet = new Set(seen);
   for (const ev of accepted) {
+    if (ev.event_id) {
+      if (seenSet.has(ev.event_id)) continue; // already stored: a retried batch
+      seenSet.add(ev.event_id);
+      seen.push(ev.event_id);
+    }
     applyEventToRollups(map, ev);
+    if (ev.type === "progression" || ev.type === "custom") countNamedEvent(s, gameId, ev);
     s.events.push({ id: uid("e"), game_id: gameId, source, ...ev });
   }
+  if (seen.length > MAX_SEEN_IDS) s.seen_event_ids[gameId] = seen.slice(-MAX_SEEN_IDS);
   if (s.events.length > MAX_EVENTS) s.events = s.events.slice(-MAX_EVENTS);
   if (key) {
     const k = s.api_keys.find(x => x.id === key.id);
     if (k) k.last_used_at = now();
   }
   save();
-  return { accepted: accepted.length, rejected };
+  return { ok: true, accepted: accepted.length + duplicates, duplicates, rejected };
+}
+
+function countNamedEvent(s, gameId, ev) {
+  const day = ev.ts.slice(0, 10);
+  const byDay = s.event_breakdown[gameId] || (s.event_breakdown[gameId] = {});
+  const entries = byDay[day] || (byDay[day] = {});
+  const status = ev.type === "progression" ? ev.props.status : null;
+  const k = [ev.type, ev.name, status || ""].join("|");
+  const row = entries[k] || (entries[k] = { type: ev.type, name: ev.name, status, events: 0, players: [], last_at: null });
+  row.events += 1;
+  const who = ev.player_id || ev.session_id;
+  if (row.players.length < MAX_BREAKDOWN_PLAYERS && !row.players.includes(who)) row.players.push(who);
+  if (!row.last_at || ev.ts > row.last_at) row.last_at = ev.ts;
+  // keep 60 days
+  const cutoff = addDays(isoDay(), -60);
+  for (const d of Object.keys(byDay)) if (d < cutoff) delete byDay[d];
 }

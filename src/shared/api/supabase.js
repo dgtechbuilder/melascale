@@ -128,8 +128,11 @@ export function createSupabaseApi(url, anonKey) {
     },
     async deleteCampaign(id) { ok(await sb.from("campaigns").delete().eq("id", id)); notify(); },
 
+    /* All keys, or one game's. RLS lets only staff read them; the hash is never selected. */
     async listApiKeys(gameId) {
-      return ok(await sb.from("api_keys").select("id,game_id,label,prefix,created_at,last_used_at,revoked_at").eq("game_id", gameId).order("created_at"));
+      let q = sb.from("api_keys").select("id,game_id,label,prefix,created_at,last_used_at,revoked_at").order("created_at");
+      if (gameId) q = q.eq("game_id", gameId);
+      return ok(await q);
     },
     async createApiKey(gameId, label) {
       const data = ok(await sb.rpc("create_api_key", { p_game: gameId, p_label: label || "Game client" }));
@@ -150,6 +153,13 @@ export function createSupabaseApi(url, anonKey) {
       notify();
       return body;
     },
+    /* GET on the ingest endpoint checks a key and lists the game's placement keys. */
+    async verifyKey(apiKey) {
+      const res = await fetch(api.ingestUrl, { method: "GET", headers: { "x-api-key": apiKey } });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.ok) { const e = new Error(body.error || `Key check failed (${res.status})`); e.status = res.status; throw e; }
+      return body;
+    },
 
     async listEvents({ gameId, limit = 50 } = {}) {
       let q = sb.from("events").select("id,game_id,placement_id,type,session_id,player_id,platform,region,ts,props,source").order("ts", { ascending: false }).limit(limit);
@@ -166,6 +176,15 @@ export function createSupabaseApi(url, anonKey) {
     },
     async ingestHealth() {
       return ok(await sb.rpc("ingest_health")) || [];
+    },
+    /* Progression and custom events (migration 0004). Returns null when the function isn't there yet. */
+    async getEventBreakdown({ gameId, from, to }) {
+      const { data, error } = await sb.rpc("event_breakdown", { p_game: gameId, p_from: from, p_to: to });
+      if (error) {
+        if (error.code === "PGRST202" || /event_breakdown/.test(error.message || "")) return null;
+        throw new Error(error.message);
+      }
+      return (data || []).map(r => ({ ...r, events: Number(r.events) || 0, players: Number(r.players) || 0 }));
     },
 
     /* Read-only share links (supabase/migrations/0002_campaign_share_links.sql). */

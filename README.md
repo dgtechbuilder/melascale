@@ -4,7 +4,7 @@ In-game brand analytics by Kunta Content, as two platforms that share one data l
 
 | | Who | URL path | What it does |
 |---|---|---|---|
-| **Admin portal** | Kunta Content team | `/admin/` | Manage games (LIMA, MAZU, SANGO, HIRU, KUSHABA, IMAGINARIUM and new ones), their placements and analytics connections (API keys, SDK snippets, test events, live event stream), clients and campaigns |
+| **Admin portal** | Kunta Content team | `/admin/` | Manage games (LIMA, MAZU, SANGO, HIRU, KUSHABA, IMAGINARIUM and new ones), their placements and analytics connections (API keys, SDK snippets, test events, live event stream), clients and campaigns. **Settings → API keys** lists every game's keys; **Settings → Developer docs** is the integration guide for game teams |
 | **Client portal** | Brands and partners | `/client/` | The original Claude Design dashboard, showing the signed-in brand's own campaigns: reach, session length, engagement, daily trend, funnel, placements, platforms, regions and live activity. Partners (AU, YMCA, Hello Tractor and others) also get **Games you back**: sessions, players, play time, platforms and regions for every game linked to them |
 | **Shared campaign page** | Anyone with a link | `/share/#<token>` | One campaign's results page, read-only and without signing in. Opened from a share link a brand user or Kunta Content staff made |
 
@@ -59,8 +59,31 @@ it is made. In Supabase mode the page reads through token-only functions in
 [`0002_campaign_share_links.sql`](supabase/migrations/0002_campaign_share_links.sql); in demo mode a link
 opens only in the browser that made it, because demo data lives in that browser.
 
-To run the full backend on the MelaPress project: see [docs/BACKEND.md](docs/BACKEND.md). Game teams integrate with
-[docs/INTEGRATION.md](docs/INTEGRATION.md).
+## Connecting games (API and SDKs)
+
+Games send analytics to one endpoint with a write-only API key per game: `POST …/functions/v1/ingest` with
+batches of up to 500 events (`GET` checks a key). Nine events cover the dashboards: sessions, the five brand
+placement events, conversions, level progression and named custom events. Each event carries an `event_id`, so
+retried batches are stored once. The rules live in one file, [`supabase/functions/_shared/event-spec.js`](supabase/functions/_shared/event-spec.js),
+used by the edge function, the demo backend and the tests.
+
+SDKs in [`sdk/`](sdk), published with the site at `<site>/sdk/` (zips per engine):
+
+| Engine | Files | Highlights |
+|---|---|---|
+| Unity 2019.4+ | `sdk/unity/` | No-code bootstrap component; `MelaPlacement` component measures impressions and viewability |
+| Unreal Engine 5 | `sdk/unreal/MelaScale/` | Plugin with Project Settings, a game-instance subsystem (all Blueprint-callable) and a `Mela Placement` component |
+| JavaScript / HTML5 | `sdk/mela-sdk.js`, `mela-sdk.mjs` | No dependencies; `observeElement` for DOM, `placement().update()` for canvas games |
+| React | `sdk/react/mela-react.js` | `MelaProvider`, `usePlacement` (ref-based viewability), `useMela` |
+| Three.js | `sdk/three/mela-three.js` | Projects meshes through the camera, optional occlusion check |
+| Godot 4 | `sdk/godot/mela_scale.gd` | Autoload; flushes on close |
+| Anything else | plain HTTP | `curl` examples in the docs |
+
+The admin portal's **Settings → Developer docs** walks through each engine with code filled in for the chosen
+game, the API reference, and a pre-release checklist. Screenshot: [docs/screenshots/developer-docs.png](docs/screenshots/developer-docs.png).
+Repository version: [docs/INTEGRATION.md](docs/INTEGRATION.md).
+
+To run the full backend on the MelaPress project: see [docs/BACKEND.md](docs/BACKEND.md).
 
 ## Run it
 
@@ -81,11 +104,11 @@ Then open http://localhost:5173/admin/ or http://localhost:5173/client/.
 | `index.html` | Landing page linking the two portals, with the game catalogue and TemoLima player progress |
 | `share/` | Page that read-only campaign links open (`src/share/`) |
 | `src/shared/` | Design tokens and styles, charts, data layer (`api/demo.js`, `api/supabase.js`), event validation, rollups, campaign metrics and share links (`share.js`, `ShareLinks.jsx`) |
-| `src/admin/` | Admin portal: overview, games (analytics, placements, connect), campaigns, clients, event stream, settings |
+| `src/admin/` | Admin portal: overview, games (analytics, placements, connect), campaigns, clients, event stream, settings (general, API keys `apikeys.jsx`, developer docs `devdocs.jsx` with per-engine guides in `snippets.js`) |
 | `src/client/` | Client portal: sign-in and campaign switcher (`session.jsx`) around the original dashboard |
-| `supabase/` | Database migration with row-level security, seed data, `ingest` edge function; `melapress/` records SQL applied to the MelaPress project |
+| `supabase/` | Database migrations with row-level security, seed data, the `ingest` edge function and its shared rules (`functions/_shared/`); `melapress/` records SQL applied to the MelaPress project |
 | `tests/` | Unit tests (`npm test`, Node's built-in runner) |
-| `sdk/` | `mela-sdk.js` for WebGL/HTML5 games, `unity/MelaScale.cs` for Unity |
+| `sdk/` | Game SDKs: JavaScript (+ React and Three.js helpers), Unity, Unreal plugin, Godot. `build/sdk-files.js` publishes them at `<site>/sdk/` with a zip per engine |
 | `docs/` | Backend setup, game integration guide, design system notes |
 
 Sections of the client dashboard that have no live source yet (social listening, holdout lift,

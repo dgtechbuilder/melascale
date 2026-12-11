@@ -127,3 +127,43 @@
 .adm-link:hover { text-decoration: underline; }
 .adm-back { font-size: 12.5px; color: var(--ink-3); text-decoration: none; }
 .adm-back:hover { color: var(--ink); }
+
+/* ── Settings → API keys and Developer docs ── */
+.adm-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line-2); }
+.adm-docs { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.adm-docs-hero { display: flex; gap: 20px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.adm-docs-lead { margin: 6px 0 0; max-width: 68ch; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
+.adm-docs-picker { display: flex; flex-direction: column; gap: 4px; width: 240px; max-width: 100%; }
+.adm-docs-steps { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.adm-docs-steps li { display: flex; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); font-size: 13.5px; min-width: 0; }
+.adm-docs-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--surface); font-size: 12.5px; font-weight: 600; }
+.adm-docs-engines { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.adm-docs-engines button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.adm-docs-engines button:hover { background: var(--surface-2); }
+.adm-docs-engines button.on { border-color: var(--primary); background: var(--primary-soft); color: var(--ink); }
+.adm-docs-engines button .adm-small { font-weight: 400; }
+.adm-docs-downloads { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.adm-docs-download { display: inline-flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 10px; border: 1px dashed var(--primary); background: var(--primary-soft); color: var(--ink); text-decoration: none; font-size: 13px; }
+.adm-docs-download > span:last-child { display: flex; flex-direction: column; }
+.adm-docs-download:hover { border-style: solid; }
+.adm-docs-guide { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 14px; }
+.adm-docs-guide > li { counter-increment: step; position: relative; padding-left: 34px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.adm-docs-guide > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); display: grid; place-items: center; font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+.adm-docs-guide > li.cont { counter-increment: none; margin-top: -6px; }
+.adm-docs-guide > li.cont::before { content: none; }
+.adm-docs-guide h3, .adm-docs-ref h3, .adm-docs-block h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.adm-docs-guide p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); max-width: 80ch; }
+.adm-docs-ref { display: flex; flex-direction: column; gap: 14px; }
+.adm-docs-ref .adm-table { border: 1px solid var(--line-2); border-radius: 10px; }
+.adm-docs-block { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.adm-docs-block p { margin: 0; }
+.adm-docs-why { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+.adm-docs-why b { color: var(--ink); }
+.adm-docs-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+.adm-docs-checklist li { display: flex; gap: 10px; }
+.adm-docs-checklist li span { color: var(--ink-3); }
+.adm-pill-bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; min-width: 60px; }
+.adm-pill-bar > span { display: block; height: 100%; background: var(--good); }
+@media (max-width: 900px) {
+  .adm-docs-steps, .adm-docs-why { grid-template-columns: 1fr; }
+}
